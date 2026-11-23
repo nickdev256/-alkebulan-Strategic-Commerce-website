@@ -40,6 +40,48 @@ const getSafeUrl = (value) => {
 };
 
 // ==========================================
+// BRAND ASSETS
+// ==========================================
+
+// Email images must load from a public web address. The globe GIF lives in
+// the website's public/images/email folder, so it is served by the live site.
+// Set PUBLIC_SITE_URL (e.g. http://localhost:5173 while developing) to change
+// where it is loaded from.
+const SITE_URL = (
+  process.env.PUBLIC_SITE_URL?.trim() || 'https://www.alkebulan-global.com'
+).replace(/\/+$/, '');
+
+const GLOBE_IMAGE_URL = getSafeUrl(`${SITE_URL}/images/email/globe.gif`);
+
+// Rotating gold globe beside the brand name. Animated GIFs play in Gmail,
+// Apple Mail and Outlook on the web; Outlook desktop shows the first frame.
+const renderHeaderGlobe = () =>
+  GLOBE_IMAGE_URL
+    ? `
+      <td
+        width="72"
+        valign="middle"
+        style="width:72px;padding:0 18px 0 0;"
+      >
+        <img
+          src="${escapeHtml(GLOBE_IMAGE_URL)}"
+          alt=""
+          width="72"
+          height="72"
+          style="
+            display:block;
+            width:72px;
+            height:72px;
+            border:0;
+            outline:none;
+            text-decoration:none;
+          "
+        />
+      </td>
+    `
+    : '';
+
+// ==========================================
 // TEXT FORMATTING
 // ==========================================
 
@@ -185,6 +227,12 @@ const getSectionContent = (section) => {
   );
 };
 
+// Brand colours
+const NAVY = '#071426';
+const NAVY_INK = '#10213a';
+const GOLD = '#d8b66a';
+const GOLD_DARK = '#a47e3c';
+
 // Width of the content column inside the 600px email (600 - 2 x 30 padding).
 const CONTENT_WIDTH = 540;
 const GALLERY_GAP = 12;
@@ -302,8 +350,8 @@ const renderButtonSection = (section) => {
       <tr>
         <td
           align="center"
-          bgcolor="#142b24"
-          style="border-radius:6px;background:#142b24;"
+          bgcolor="${GOLD}"
+          style="border-radius:6px;background:${GOLD};"
         >
           <a
             href="${escapeHtml(url)}"
@@ -311,7 +359,7 @@ const renderButtonSection = (section) => {
             style="
               display:inline-block;
               padding:13px 26px;
-              color:#ffffff;
+              color:${NAVY};
               font-size:15px;
               font-weight:700;
               text-decoration:none;
@@ -376,7 +424,7 @@ const renderSections = (sections = []) => {
               ? `
                 <h3 style="
                   margin:0 0 12px;
-                  color:#142b24;
+                  color:${NAVY_INK};
                   font-size:18px;
                   line-height:1.4;
                 ">
@@ -554,7 +602,7 @@ export const buildCampaignEmail = ({
       <body style="
         margin:0;
         padding:0;
-        background:#f4f4f4;
+        background:#eef1f5;
         font-family:Arial,Helvetica,sans-serif;
         color:#222;
       ">
@@ -580,7 +628,7 @@ export const buildCampaignEmail = ({
           cellpadding="0"
           border="0"
           style="
-            background:#f4f4f4;
+            background:#eef1f5;
             padding:30px 12px;
           "
         >
@@ -605,30 +653,61 @@ export const buildCampaignEmail = ({
                 <!-- HEADER -->
 
                 <tr>
-                  <td style="
-                    padding:35px 30px;
-                    background:#142b24;
-                    color:#ffffff;
-                  ">
-
-                    <h1 style="
-                      margin:0;
-                      font-size:24px;
-                      font-weight:700;
+                  <td
+                    bgcolor="${NAVY}"
+                    style="
+                      padding:28px 30px;
+                      background:${NAVY};
                       color:#ffffff;
-                    ">
-                      Alkebulan Global
-                    </h1>
+                    "
+                  >
 
-                    <p style="
-                      margin:8px 0 0;
-                      font-size:13px;
-                      color:#e5e5e5;
-                    ">
-                      Strategic Commerce &amp; Development
-                    </p>
+                    <table
+                      role="presentation"
+                      cellspacing="0"
+                      cellpadding="0"
+                      border="0"
+                    >
+                      <tr>
+
+                        ${renderHeaderGlobe()}
+
+                        <td valign="middle">
+
+                          <h1 style="
+                            margin:0;
+                            font-size:24px;
+                            font-weight:700;
+                            color:#ffffff;
+                          ">
+                            Alkebulan Global
+                          </h1>
+
+                          <p style="
+                            margin:8px 0 0;
+                            font-size:13px;
+                            color:${GOLD};
+                            letter-spacing:0.5px;
+                          ">
+                            Strategic Commerce &amp; Development
+                          </p>
+
+                        </td>
+
+                      </tr>
+                    </table>
 
                   </td>
+                </tr>
+
+                <!-- GOLD ACCENT LINE -->
+
+                <tr>
+                  <td
+                    height="4"
+                    bgcolor="${GOLD}"
+                    style="height:4px;line-height:4px;font-size:0;background:${GOLD};"
+                  >&nbsp;</td>
                 </tr>
 
                 <!-- MAIN CONTENT -->
@@ -643,7 +722,7 @@ export const buildCampaignEmail = ({
                       margin:0 0 20px;
                       font-size:22px;
                       line-height:1.4;
-                      color:#142b24;
+                      color:${NAVY_INK};
                     ">
                       ${safeTitle}
                     </h2>
@@ -687,7 +766,7 @@ export const buildCampaignEmail = ({
                             <a
                               href="${escapeHtml(safeUnsubscribeUrl)}"
                               style="
-                                color:#142b24;
+                                color:${NAVY};
                                 text-decoration:underline;
                               "
                             >
@@ -715,7 +794,7 @@ export const buildCampaignEmail = ({
 
                       <a
                         href="https://alkebulan-global.com"
-                        style="color:#142b24;"
+                        style="color:${GOLD_DARK};font-weight:bold;"
                       >
                         www.alkebulan-global.com
                       </a>
