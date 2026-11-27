@@ -486,3 +486,27 @@
   color: inherit;
   font-weight: 700;
 }
+
+/* Office cards: a centred, wrapping row, so an odd last card (e.g. 7 offices
+   in rows of 3) sits in the middle instead of alone on the left. */
+.office-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.office-card {
+  flex: 0 1 calc((100% - 32px) / 3);
+}
+
+@media (max-width: 900px) {
+  .office-card {
+    flex-basis: calc((100% - 16px) / 2);
+  }
+}
+
+@media (max-width: 600px) {
+  .office-card {
+    flex-basis: 100%;
+  }
+}

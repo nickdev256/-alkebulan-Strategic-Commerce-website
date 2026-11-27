@@ -831,20 +831,76 @@
   text-align: center;
 }
 
+/* "Return to website" / "Back to sign in": a clear gold outline button,
+   not a small text link, so it is easy to spot and to tap on a phone. */
 .ag-auth-back {
   display: flex;
+  width: fit-content;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  color: var(--ag-gold);
-  font-size: 12px;
+  gap: 10px;
+  align-self: center;
+  margin: 6px auto 0;
+  min-height: 48px;
+  padding: 12px 26px;
+  border: 1.5px solid var(--ag-gold);
+  border-radius: 999px;
+  background: rgba(201, 162, 77, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: #f3d78f;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   text-align: center;
   text-decoration: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background-color 0.25s ease, color 0.25s ease,
+    transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-.ag-auth-back:hover {
-  color: #f0d595;
-  text-decoration: underline;
+.ag-auth-back::before {
+  content: '←';
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.25s ease;
+}
+
+.ag-auth-back:hover,
+.ag-auth-back:focus-visible {
+  background: var(--ag-gold);
+  color: #10141f;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(201, 162, 77, 0.35);
+}
+
+.ag-auth-back:hover::before,
+.ag-auth-back:focus-visible::before {
+  transform: translateX(-4px);
+}
+
+.ag-auth-back:focus-visible {
+  outline: 3px solid #f3d78f;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .ag-auth-back {
+    width: 100%;
+    max-width: 320px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-auth-back,
+  .ag-auth-back::before {
+    transition: none;
+  }
+
+  .ag-auth-back:hover,
+  .ag-auth-back:focus-visible {
+    transform: none;
+  }
 }
 
 /* ==========================================

@@ -30,6 +30,8 @@ const REVEAL = [
   '.office-card',
   '.sector-grid li',
   '.partner-types li',
+  '.csr-audiences li',
+  '.csr-orgs > li',
   '.question-grid li',
   '.markets-card',
   '.advantage-list li',

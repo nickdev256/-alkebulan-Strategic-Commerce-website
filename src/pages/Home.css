@@ -601,3 +601,178 @@
 .intro-facts dd a:hover {
   color: var(--gold-dark);
 }
+
+/* ---------- Our partners: logos on their own, sliding left to right ---------- */
+
+.partners {
+  position: relative;
+  padding: clamp(40px, 4.5vw, 64px) 0 clamp(32px, 4vw, 56px);
+  border-top: 1px solid var(--line);
+  background: var(--white);
+}
+
+.partners .partners-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 40px;
+  margin-bottom: clamp(24px, 3vw, 40px);
+}
+
+.partners .partners-head .section-head {
+  max-width: 640px;
+  margin: 0;
+}
+
+.partners .partners-head h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+}
+
+.partners .partners-head p:not(.eyebrow) {
+  margin: 12px 0 0;
+  font-size: clamp(0.95rem, 1.1vw, 1.0625rem);
+  line-height: 1.7;
+}
+
+.partners-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Outline button for a white background */
+.partners .btn--outline {
+  border-color: var(--navy-900);
+  color: var(--navy-900);
+}
+
+.partners .btn--outline:hover {
+  background: var(--navy-900);
+  color: var(--white);
+}
+
+/* The strip: edges fade out softly */
+.partners-ribbon {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.partners-ribbon::before,
+.partners-ribbon::after {
+  display: none;
+}
+
+.partners-ribbon .ribbon-list {
+  padding: 6px 0;
+}
+
+/* Each logo on its own: same height, natural width, generous space between */
+.partner-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(72px, 7vw, 100px);
+  margin: 0 clamp(28px, 3.5vw, 56px);
+  transition: transform 0.3s ease;
+}
+
+.partner-logo img {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 200px;
+  object-fit: contain;
+}
+
+a.partner-logo:hover,
+a.partner-logo:focus-visible {
+  transform: scale(1.06);
+}
+
+a.partner-logo:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+@media (max-width: 760px) {
+  .partners .partners-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Phones: compact */
+@media (max-width: 600px) {
+  .partners {
+    padding: 30px 0 22px;
+  }
+
+  .partners .partners-head {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .partners .partners-head h2 {
+    font-size: 1.3rem;
+  }
+
+  /* Heading and buttons say enough on a phone */
+  .partners .partners-head p:not(.eyebrow) {
+    display: none;
+  }
+
+  .partners-actions {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .partners-actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .partners-actions .btn svg {
+    display: none;
+  }
+
+  .partner-logo {
+    height: 56px;
+    margin: 0 20px;
+  }
+
+  .partner-logo img {
+    max-width: 130px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partner-logo {
+    transition: none;
+  }
+
+  a.partner-logo:hover,
+  a.partner-logo:focus-visible {
+    transform: none;
+  }
+
+  /* The still view shows one wrapped set, so hide the extra repeats */
+  .partners-ribbon .ribbon-list li[aria-hidden='true'] {
+    display: none;
+  }
+
+  .partners-ribbon {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .partners-ribbon .ribbon-list {
+    gap: 20px 0;
+  }
+}

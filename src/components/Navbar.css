@@ -61,18 +61,6 @@
 }
 
 /* Gold bar showing how far down the page you are */
-.scroll-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--gold), var(--gold-light));
-  box-shadow: 0 0 10px rgba(228, 199, 127, 0.7);
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
 /* ---------- Logo ---------- */
 
 .logo {

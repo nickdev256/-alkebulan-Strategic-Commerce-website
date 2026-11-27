@@ -40,7 +40,9 @@ const dataCollected = [
 
 // Services that may receive technical information when you use the site.
 const thirdParties = [
-  { name: 'Formspree', role: 'Sends the contact form and sign-up form to our inbox.', url: 'https://formspree.io/legal/privacy-policy' },
+  { name: 'Supabase', role: 'Securely stores contact form messages and newsletter sign-ups.', url: 'https://supabase.com/privacy' },
+  { name: 'Resend', role: 'Sends form notifications to our inbox and confirmation emails to you.', url: 'https://resend.com/legal/privacy-policy' },
+  { name: 'Render', role: 'Hosts the server that receives the contact and sign-up forms.', url: 'https://render.com/privacy' },
   { name: 'Google Maps', role: 'Map of our New York office on the Contact page.', url: 'https://policies.google.com/privacy' },
   { name: 'flagcdn.com', role: 'Country flag images.', url: 'https://flagcdn.com' },
   { name: 'WhatsApp', role: 'Used only if you message us on WhatsApp.', url: 'https://www.whatsapp.com/legal/privacy-policy' },
@@ -157,7 +159,7 @@ const sections = [
     body: (
       <p>
         Our headquarters is in the United States and we have offices in
-        Mozambique, Nigeria, Uganda, Zambia, and Namibia. Your information is held in the United
+        Mozambique, Nigeria, Uganda, Zambia, Namibia, and Qatar. Your information is held in the United
         States and may be shared with one of these offices if they are handling
         your inquiry.
       </p>

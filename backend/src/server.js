@@ -147,6 +147,45 @@ app.get('/api/health', (req, res) => {
 });
 
 // ==========================================
+// PUBLIC FORM LIMITS
+// ==========================================
+
+// The contact and newsletter forms send an email to the address typed in,
+// so they get much tighter limits than the rest of the API. Without these,
+// a bot could use the forms to send emails from our domain to strangers.
+const formLimitMessage = {
+  success: false,
+  message: 'Too many submissions. Please try again later.',
+};
+
+// Per visitor: 5 submissions an hour.
+const formLimitPerIp = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: formLimitMessage,
+});
+
+// Per email address: 3 a day, whichever IP the requests come from, so one
+// person's inbox can't be flooded from many machines.
+const formLimitPerEmail = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: formLimitMessage,
+  keyGenerator: (req) =>
+    `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+  skip: (req) => !req.body?.email,
+});
+
+// Only the public form submissions are limited, not the newsletter's
+// admin and unsubscribe endpoints. app.post matches these exact paths
+// and then hands the request on to the routes below.
+app.post(['/api/contact', '/api/newsletter'], formLimitPerIp, formLimitPerEmail);
+
+// ==========================================
 // CONTACT ROUTES
 // ==========================================
 

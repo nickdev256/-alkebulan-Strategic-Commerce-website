@@ -644,3 +644,9 @@ main:focus {
 .page-transition {
   overflow-x: clip;
 }
+
+/* Brief blank screen while the CMS code loads (admin pages only) */
+.admin-loading {
+  min-height: 100vh;
+  background: var(--navy-950);
+}

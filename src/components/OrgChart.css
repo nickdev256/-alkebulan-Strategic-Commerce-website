@@ -995,3 +995,34 @@
 .org-person--lg {
   padding: 30px 40px;
 }
+
+/* Country partners: one row of 7 on wide screens; on smaller screens a
+   centred, wrapping row so the last flags sit in the middle (4 + 3, then
+   pairs) instead of one left alone on the left. */
+.country-partners-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.country-partners-list li {
+  flex: 0 1 calc((100% - 6 * 16px) / 7);
+}
+
+@media (max-width: 1000px) {
+  .country-partners-list li {
+    flex-basis: calc((100% - 3 * 16px) / 4);
+  }
+}
+
+@media (max-width: 700px) {
+  .country-partners-list li {
+    flex-basis: calc((100% - 2 * 16px) / 3);
+  }
+}
+
+@media (max-width: 520px) {
+  .country-partners-list li {
+    flex-basis: calc((100% - 12px) / 2);
+  }
+}

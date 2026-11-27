@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 
 import {
   Routes,
@@ -28,15 +28,9 @@ import CSR from './pages/CSR.jsx';
 import Contact from './pages/Contact.jsx';
 import Privacy from './pages/Privacy.jsx';
 
-// CMS authentication
-import { AuthProvider } from './admin/context/AuthContext';
-import ProtectedRoute from './admin/components/ProtectedRoute';
-
-// CMS pages
-import AdminLogin from './admin/pages/AdminLogin';
-import AdminRegister from './admin/pages/AdminRegister';
-import ForgotPassword from './admin/pages/ForgotPassword';
-import AdminDashboard from './admin/pages/AdminDashboard';
+// CMS: loaded only when an /admin page is opened, so public visitors never
+// download the admin code (see src/admin/AdminApp.jsx).
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 
 // ==========================================
 // ALKEBULAN GLOBAL WEBSITE SEO CONFIGURATION
@@ -464,34 +458,17 @@ function AppContent() {
             <Route path="/privacy" element={<Privacy />} />
 
             {/* =====================================
-                CMS AUTHENTICATION ROUTES
+                CMS (login, registration, password reset, dashboard)
             ===================================== */}
 
             <Route
-              path="/admin/login"
-              element={<AdminLogin />}
+              path="/admin/*"
+              element={
+                <Suspense fallback={<div className="admin-loading" role="status" aria-label="Loading" />}>
+                  <AdminApp />
+                </Suspense>
+              }
             />
-
-            <Route
-              path="/admin/register"
-              element={<AdminRegister />}
-            />
-
-            <Route
-              path="/admin/forgot-password"
-              element={<ForgotPassword />}
-            />
-
-            {/* =====================================
-                PROTECTED CMS ROUTES
-            ===================================== */}
-
-            <Route element={<ProtectedRoute />}>
-              <Route
-                path="/admin/dashboard"
-                element={<AdminDashboard />}
-              />
-            </Route>
 
             {/* =====================================
                 UNKNOWN ROUTES
@@ -509,13 +486,9 @@ function AppContent() {
 }
 
 // ==========================================
-// MAIN APPLICATION WITH AUTH PROVIDER
+// MAIN APPLICATION
 // ==========================================
 
 export default function App() {
-  return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
-  );
+  return <AppContent />;
 }

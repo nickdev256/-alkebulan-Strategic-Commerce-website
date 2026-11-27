@@ -10,7 +10,6 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState(null); // expanded group in the phone menu
   const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
   const { pathname } = useLocation();
 
   function closeMenu() {
@@ -23,20 +22,36 @@ export default function Navbar() {
     if (event.target.closest('a')) closeMenu();
   }
 
-  // Header shadow and the gold reading-progress bar.
+  // Header shadow once the page is scrolled. (The reading-progress bar lives
+  // in Interactions.jsx.) React skips the re-render when the value is unchanged.
   useEffect(() => {
-    const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setScrolled(window.scrollY > 8);
-      setProgress(max > 0 ? Math.min(window.scrollY / max, 1) : 0);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Close the phone menu when the page changes (including Back/Forward).
+  // Done during render, as React recommends for resetting state on a change.
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMenuOpen(false);
+    setOpenSection(null);
+  }
+
+  // Also close it when the screen widens to the desktop layout, where the phone menu
+  // is hidden; otherwise the page would stay locked and unable to scroll.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1081px)');
+    const onChange = (event) => {
+      if (event.matches) {
+        setMenuOpen(false);
+        setOpenSection(null);
+      }
     };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
   }, []);
 
   // While the phone menu is open: stop the page behind it scrolling, close on Escape.
@@ -151,10 +166,9 @@ export default function Navbar() {
       <div
         className={`nav-backdrop ${menuOpen ? 'is-visible' : ''}`}
         onClick={closeMenu}
-        aria-hidden="true"
+       aria-hidden="true"
       />
 
-      <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} />
     </header>
   );
 }

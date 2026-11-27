@@ -6,12 +6,19 @@ import './Ribbon.css';
  * screen readers. Hovering pauses it, and it stays still for visitors who
  * prefer reduced motion.
  */
-export default function Ribbon({ items, label, className = '', speed = 40, reverse = false }) {
+export default function Ribbon({ items, label, className = '', speed = 40, reverse = false, repeat = 1 }) {
+  // `repeat` draws the items several times inside each list, so a short
+  // list (e.g. three partner logos) is still wider than a large screen and
+  // the loop never shows a gap. Repeats are hidden from screen readers.
   const renderList = (copy) => (
     <ul className="ribbon-list" aria-hidden={copy || undefined}>
-      {items.map((item) => (
-        <li key={item.key}>{item.content}</li>
-      ))}
+      {Array.from({ length: repeat }, (_, round) =>
+        items.map((item) => (
+          <li key={`${round}-${item.key}`} aria-hidden={round > 0 || undefined}>
+            {item.content}
+          </li>
+        ))
+      )}
     </ul>
   );
 

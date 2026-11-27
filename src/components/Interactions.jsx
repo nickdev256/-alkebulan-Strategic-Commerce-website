@@ -47,7 +47,11 @@ export default function Interactions() {
 
   // Count-up numbers
   useEffect(() => {
-    const items = [...document.querySelectorAll('[data-count]')];
+    // The Projects page stats are counted by Motion.jsx; skip them here so
+    // two animations don't fight over the same numbers.
+    const items = [...document.querySelectorAll('[data-count]')].filter(
+      (el) => !el.closest('.projects-stats'),
+    );
     if (!items.length) return undefined;
 
     if (prefersReducedMotion() || !('IntersectionObserver' in window)) return undefined;

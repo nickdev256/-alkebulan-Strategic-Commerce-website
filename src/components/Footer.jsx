@@ -17,7 +17,7 @@ import {
 
 import Icon from './Icon.jsx';
 import SocialIcon from './SocialIcon.jsx';
-
+import { API_BASE_URL } from '../lib/api.js';
 import './Footer.css';
 
 const expertise = subPages('Expertise');
@@ -27,10 +27,6 @@ const directions =
   encodeURIComponent(
     '1 World Trade Center, Suite 8500, New York, NY 10007'
   );
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000'
-).replace(/\/+$/, '');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -326,7 +322,7 @@ export default function Footer() {
 
             <p className="footer-offices">
               Satellite offices in Mozambique, Nigeria, Uganda,
-              Zambia, and Namibia.
+              Zambia, Namibia, and Qatar.
             </p>
           </div>
         </div>

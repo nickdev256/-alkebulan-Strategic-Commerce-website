@@ -954,3 +954,20 @@
     margin-left: -12px;
   }
 }
+
+/* Three partner organizations: one row of three on wide screens, then a
+   centred last card on two-column screens. */
+@media (min-width: 1100px) {
+  .partner-orgs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1099px) {
+  .partner-orgs > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 28px) / 2);
+  }
+}

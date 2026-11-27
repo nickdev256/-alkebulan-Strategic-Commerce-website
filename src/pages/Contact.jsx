@@ -11,11 +11,8 @@ import {
   sectors as coreSectors,
   offices,
 } from '../content.js';
+import { API_BASE_URL } from '../lib/api.js';
 import './Contact.css';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000'
-).replace(/\/+$/, '');
 
 const interests = [
   'Global Sourcing',
@@ -432,7 +429,7 @@ export default function Contact() {
         <div className="container">
           <div className="section-head section-head--center">
             <p className="eyebrow">Our Offices</p>
-            <h2>Headquartered in New York, present across Africa</h2>
+            <h2>Headquartered in New York, present across Africa and the Gulf</h2>
           </div>
 
           <div className="hq-card">

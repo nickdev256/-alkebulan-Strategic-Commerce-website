@@ -8,7 +8,7 @@ import SocialIcon from '../components/SocialIcon.jsx';
 import OrgChart, { ProfileDialog } from '../components/OrgChart.jsx';
 import { ceo, advisors, cfLeads, techLeads } from '../team.js';
 import { subPages } from '../navigation.js';
-import { advantages } from '../content.js';
+import { advantages, partnerOrgs } from '../content.js';
 import './About.css';
 
 const pages = {
@@ -169,6 +169,7 @@ const priorityMarkets = [
   { country: 'Nigeria', code: 'ng' },
   { country: 'Uganda', code: 'ug' },
   { country: 'Zambia', code: 'zm' },
+  { country: 'Qatar', code: 'qa' },
 ];
 
 const globalReach = ['United States', 'Caribbean', 'Europe', 'Gulf region', 'Asia'];
@@ -201,7 +202,7 @@ function WhoWeAre() {
             <p>
               Headquartered in the United States, with strategic engagement
               and opportunity development across Southern, Eastern, Central,
-              and Western Africa.
+              and Western Africa, and the Gulf.
             </p>
             <ul className="market-list">
               {priorityMarkets.map((market) => (
@@ -269,30 +270,6 @@ const businessModel = [
   'Project enablement',
 ];
 
-// Partner organizations in the Alkebulan Global ecosystem.
-const partnerOrgs = [
-  {
-    name: 'Continental Founders™',
-    type: 'Nonprofit Partner',
-    logo: '/images/team/continental-founders-logo.jpg',
-    logoSize: [580, 470],
-    url: 'https://www.continentalfounders.org',
-    domain: 'continentalfounders.org',
-    text: 'A nonprofit organization advancing entrepreneurship, leadership development, research, and economic empowerment across Africa and the global diaspora.',
-    focus: ['Genesis: Early Stage Support', 'Ascend: Growth & Expansion', 'Horizon: Global Readiness & Investment', 'Research & Policy'],
-  },
-  {
-    name: 'Eth-Tech Solutions',
-    type: 'Technology Partner',
-    logo: '/images/team/eth-tech-logo.jpg',
-    logoSize: [860, 290],
-    url: 'https://www.ethtechsolutions.com',
-    domain: 'ethtechsolutions.com',
-    text: 'Technology solutions, digital infrastructure, and innovation services supporting business, education, and development initiatives across global markets.',
-    focus: ['Software & Web Development', 'Digital Platforms & Systems', 'IT Infrastructure & Support', 'Data & Technology Solutions'],
-  },
-];
-
 function StrategicPartners() {
   return (
     <>
@@ -326,21 +303,24 @@ function StrategicPartners() {
             <p className="eyebrow">Partner Organizations</p>
             <h2>Working together across our ecosystem</h2>
             <p>
-              Alkebulan Global works alongside two partner organizations that
-              extend what we offer: one develops entrepreneurs and leaders, the
-              other delivers technology.
+              Alkebulan Global works alongside partner organizations that
+              extend what we offer: across trade, contracting and investment,
+              entrepreneurship and leadership, and technology.
             </p>
           </div>
 
           <ul className="partner-orgs">
-            {partnerOrgs.map((org) => (
-              <li key={org.name}>
-                <a className="partner-org" href={org.url} target="_blank" rel="noopener noreferrer">
+            {partnerOrgs.map((org) => {
+              const body = (
+                <>
                   <span className="partner-org-logo">
                     <img src={org.logo} alt={org.name} width={org.logoSize[0]} height={org.logoSize[1]} loading="lazy" />
                   </span>
                   <span className="partner-org-body">
-                    <span className="partner-org-type">{org.type}</span>
+                    <span className="partner-org-type">
+                      {org.type}
+                      {org.location && ` · ${org.location}`}
+                    </span>
                     <span className="partner-org-name">{org.name}</span>
                     <span className="partner-org-text">{org.text}</span>
                     <span className="partner-org-focus">
@@ -348,14 +328,28 @@ function StrategicPartners() {
                         <span key={item}>{item}</span>
                       ))}
                     </span>
-                    <span className="partner-org-link">
-                      Visit {org.domain}
-                      <span className="visually-hidden"> (opens in a new tab)</span>
-                    </span>
+                    {org.url && (
+                      <span className="partner-org-link">
+                        Visit {org.domain}
+                        <span className="visually-hidden"> (opens in a new tab)</span>
+                      </span>
+                    )}
                   </span>
-                </a>
-              </li>
-            ))}
+                </>
+              );
+
+              return (
+                <li key={org.name}>
+                  {org.url ? (
+                    <a className="partner-org" href={org.url} target="_blank" rel="noopener noreferrer">
+                      {body}
+                    </a>
+                  ) : (
+                    <div className="partner-org">{body}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>

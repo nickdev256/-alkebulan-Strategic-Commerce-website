@@ -81,6 +81,86 @@ export const offices = [
   { country: 'Uganda', code: 'ug', role: 'Satellite office' },
   { country: 'Zambia', code: 'zm', role: 'Satellite office' },
   { country: 'Namibia', code: 'na', role: 'Satellite office' },
+  { country: 'Qatar', code: 'qa', role: 'Satellite office' },
+];
+
+// Partner logos shown in the moving strip on the Home page.
+// To add a partner: put the logo in public/images/partners/ and add a line
+// here. `type` is the small label under the logo. `url` is optional;
+// without it the logo is shown without a link.
+// width/height are the logo file's size in pixels (keeps the layout steady
+// while it loads).
+export const partners = [
+  {
+    name: 'İNFİNİTY PROJECT',
+    type: 'Strategic Partner',
+    logo: '/images/partners/infinity-project-logo.jpg',
+    width: 640,
+    height: 544,
+  },
+  {
+    name: 'Continental Founders',
+    type: 'Nonprofit Partner',
+    logo: '/images/team/continental-founders-logo.jpg',
+    width: 580,
+    height: 470,
+    url: 'https://www.continentalfounders.org',
+  },
+  {
+    name: 'Eth-Tech Solutions',
+    type: 'Technology Partner',
+    logo: '/images/team/eth-tech-logo.jpg',
+    width: 860,
+    height: 290,
+    url: 'https://www.ethtechsolutions.com',
+  },
+];
+
+// Partner organization profiles, shown on the Strategic Partners page and in
+// "Who we work with" on the Responsibility page. `url`, `location` and
+// `profile` are optional. The İNFİNİTY PROJECT text is the profile the
+// company approved for publication (letter from its CEO, Mesut Celik).
+export const partnerOrgs = [
+  {
+    name: 'İNFİNİTY PROJECT',
+    type: 'Strategic Partner',
+    location: 'Qatar',
+    logo: '/images/partners/infinity-project-logo.jpg',
+    logoSize: [640, 544],
+    text: 'A Qatar-based company operating across gold, precious metals, construction, general contracting, international trade, and investment, with a strong operational presence through affiliated companies and strategic partnerships in Istanbul (Türkiye) and Kenya, giving it extensive reach across the Gulf, Türkiye, and East Africa.',
+    focus: ['Gold & Metals', 'Construction', 'General Contracting', 'International Trade', 'Investment'],
+    profile: {
+      areas: [
+        { title: 'Gold & Metals', text: 'Responsible sourcing, offtake, refining arrangements, precious metals trading, and the supply of gold mining and processing machinery.' },
+        { title: 'Construction', text: 'Residential, commercial, industrial, and public infrastructure projects.' },
+        { title: 'General Contracting', text: 'Design-and-build (EPC) delivery, project management, and procurement of materials and heavy equipment.' },
+        { title: 'International Trade (Import & Export)', text: 'Cross-border trade in food products, industrial machinery, building materials, equipment, and commercial goods across the Gulf, Türkiye, and Africa.' },
+        { title: 'Investment', text: 'Project, equity, and joint-venture investments.' },
+      ],
+      alliance: 'Through its strategic alliance with Alkebulan Global, İNFİNİTY PROJECT brings its contracting capacity, international trade channels, metals and gold-market access, machinery supply, and investment capital to projects that Alkebulan Global originates and structures across Africa. Both firms operate under the highest standards of responsible sourcing, verified counterparties, and full legal compliance in every jurisdiction.',
+      leadership: 'Mr. Mesut Celik, Chief Executive Officer',
+    },
+  },
+  {
+    name: 'Continental Founders™',
+    type: 'Nonprofit Partner',
+    logo: '/images/team/continental-founders-logo.jpg',
+    logoSize: [580, 470],
+    url: 'https://www.continentalfounders.org',
+    domain: 'continentalfounders.org',
+    text: 'A nonprofit organization advancing entrepreneurship, leadership development, research, and economic empowerment across Africa and the global diaspora.',
+    focus: ['Genesis: Early Stage Support', 'Ascend: Growth & Expansion', 'Horizon: Global Readiness & Investment', 'Research & Policy'],
+  },
+  {
+    name: 'Eth-Tech Solutions',
+    type: 'Technology Partner',
+    logo: '/images/team/eth-tech-logo.jpg',
+    logoSize: [860, 290],
+    url: 'https://www.ethtechsolutions.com',
+    domain: 'ethtechsolutions.com',
+    text: 'Technology solutions, digital infrastructure, and innovation services supporting business, education, and development initiatives across global markets.',
+    focus: ['Software & Web Development', 'Digital Platforms & Systems', 'IT Infrastructure & Support', 'Data & Technology Solutions'],
+  },
 ];
 
 export const contactEmail = 'info@alkebulan-global.com';

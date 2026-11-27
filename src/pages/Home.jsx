@@ -5,7 +5,7 @@ import Icon from '../components/Icon.jsx';
 import CtaBand from '../components/CtaBand.jsx';
 import PhotoBreak from '../components/PhotoBreak.jsx';
 import Ribbon from '../components/Ribbon.jsx';
-import { advantages, offices, sectors, services } from '../content.js';
+import { advantages, offices, partners, sectors, services } from '../content.js';
 import './Home.css';
 
 // The five strategic advantages, shown as a gold strip under the banner.
@@ -23,6 +23,38 @@ const pillarItems = [0, 1, 2].flatMap((round) =>
     ),
   })),
 );
+
+// Our partners: logos on their own, sliding from left to right. Each links
+// to the partner's website when it has one.
+const partnerItems = partners.map((partner) => {
+  const logo = (
+    <img
+      src={partner.logo}
+      alt={partner.name}
+      width={partner.width}
+      height={partner.height}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+
+  return {
+    key: partner.name,
+    content: partner.url ? (
+      <a
+        className="partner-logo"
+        href={partner.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${partner.name} (opens in a new tab)`}
+      >
+        {logo}
+      </a>
+    ) : (
+      <span className="partner-logo">{logo}</span>
+    ),
+  };
+});
 
 // Where we work: office countries with flags, plus wider regions.
 const placeItems = [0, 1].flatMap((round) => [
@@ -52,7 +84,7 @@ const placeItems = [0, 1].flatMap((round) => [
 const facts = [
   { label: 'Founder & CEO', value: 'Ambassador Dr. Karen L. Booker', link: '/about/our-team' },
   { label: 'Headquarters', value: 'One World Trade Center, New York' },
-  { label: 'Satellite offices', value: 'Mozambique, Nigeria, Uganda, Zambia, Namibia' },
+  { label: 'Satellite offices', value: 'Mozambique, Nigeria, Uganda, Zambia, Namibia, Qatar' },
   { label: 'Connecting', value: 'Africa, the U.S., the Caribbean & global markets' },
 ];
 
@@ -87,7 +119,7 @@ function ServiceExplorer() {
                 type="button"
                 role="tab"
                 id={`pillar-tab-${index}`}
-                ref={(el) => { tabs.current[index] = el; }}
+                ref={(el) => { tabs.current[index] = el; }} 
                 aria-selected={selected}
                 aria-controls="pillar-panel"
                 tabIndex={selected ? 0 : -1}
@@ -254,6 +286,38 @@ export default function Home() {
 
           <ServiceExplorer />
         </div>
+      </section>
+
+      {/* Our partners: logos sliding from left to right */}
+      <section className="partners" aria-labelledby="partners-title">
+        <div className="container partners-head">
+          <div className="section-head">
+            <p className="eyebrow">Trusted Partners</p>
+            <h2 id="partners-title">Building lasting value with partners we trust</h2>
+            <p>
+              We work alongside organizations that share our commitment to
+              enterprise, innovation, and sustainable growth across Africa
+              and global markets.
+            </p>
+          </div>
+          <div className="partners-actions">
+            <Link to="/about/strategic-partners" className="btn btn--primary">
+              Meet our partners
+              <Icon name="chevron-right" size={18} />
+            </Link>
+            <Link to="/contact" className="btn btn--outline">
+              Become a partner
+            </Link>
+          </div>
+        </div>
+        <Ribbon
+          className="partners-ribbon"
+          items={partnerItems}
+          label="Our partners"
+          speed={32}
+          repeat={5}
+          reverse
+        />
       </section>
 
       <div className="section--white">
