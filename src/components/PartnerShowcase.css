@@ -515,3 +515,21 @@
     transform: none;
   }
 }
+
+/* Strategic Partners heading: one line on tablets and desktops
+   (phones keep their normal wrapping) */
+@media (min-width: 701px) {
+  .partner-showcase #partner-organizations {
+    white-space: nowrap;
+  }
+
+  .partner-showcase .section-head:has(#partner-organizations) {
+    max-width: none;
+  }
+
+  /* The intro underneath keeps its usual comfortable width */
+  .partner-showcase .section-head:has(#partner-organizations) p {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
