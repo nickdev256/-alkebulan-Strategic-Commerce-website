@@ -10,6 +10,8 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState(null); // expanded group in the phone menu
   const [scrolled, setScrolled] = useState(false);
+  // Desktop dropdown that was just used: kept shut until the pointer leaves it.
+  const [dismissed, setDismissed] = useState(null);
   const { pathname } = useLocation();
 
   function closeMenu() {
@@ -17,9 +19,16 @@ export default function Navbar() {
     setOpenSection(null);
   }
 
-  // Close the menu after any link inside it is clicked.
+  // Close the menu after any link inside it is clicked. On desktop the
+  // dropdown also closes at once: the clicked link loses focus and the
+  // dropdown stays shut until the pointer leaves that menu item.
   function handleNavClick(event) {
-    if (event.target.closest('a')) closeMenu();
+    const link = event.target.closest('a');
+    if (!link) return;
+    closeMenu();
+    const item = link.closest('.nav-item');
+    if (item?.dataset.label) setDismissed(item.dataset.label);
+    link.blur();
   }
 
   // Header shadow once the page is scrolled. (The reading-progress bar lives
@@ -95,9 +104,13 @@ export default function Navbar() {
 
               return (
                 <li
-                  className={`nav-item ${item.children ? 'has-dropdown' : ''} ${expanded ? 'is-expanded' : ''}`}
+                  className={`nav-item ${item.children ? 'has-dropdown' : ''} ${expanded ? 'is-expanded' : ''} ${dismissed === item.label ? 'is-dismissed' : ''}`}
                   key={item.label}
+                  data-label={item.label}
                   style={{ '--i': index }}
+                  onMouseLeave={() => {
+                    if (dismissed === item.label) setDismissed(null);
+                  }}
                 >
                   <div className="nav-row">
                     <NavLink

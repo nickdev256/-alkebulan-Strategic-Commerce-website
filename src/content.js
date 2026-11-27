@@ -99,6 +99,14 @@ export const partners = [
     height: 544,
   },
   {
+    name: 'JC Worldwide Connections',
+    type: 'Strategic Partner',
+    logo: '/images/partners/jc-worldwide-logo.jpg',
+    width: 800,
+    height: 209,
+    url: 'https://www.jcworldwide.com',
+  },
+  {
     name: 'Continental Founders',
     type: 'Nonprofit Partner',
     logo: '/images/team/continental-founders-logo.jpg',
@@ -118,8 +126,8 @@ export const partners = [
 
 // Partner organization profiles, shown on the Strategic Partners page and in
 // "Who we work with" on the Responsibility page. `url`, `location` and
-// `profile` are optional. The İNFİNİTY PROJECT text is the profile the
-// company approved for publication (letter from its CEO, Mesut Celik).
+// `profile` are optional. The İNFİNİTY PROJECT and JC Worldwide Connections
+// texts are the profiles each company provided for publication.
 export const partnerOrgs = [
   {
     name: 'İNFİNİTY PROJECT',
@@ -139,6 +147,28 @@ export const partnerOrgs = [
       ],
       alliance: 'Through its strategic alliance with Alkebulan Global, İNFİNİTY PROJECT brings its contracting capacity, international trade channels, metals and gold-market access, machinery supply, and investment capital to projects that Alkebulan Global originates and structures across Africa. Both firms operate under the highest standards of responsible sourcing, verified counterparties, and full legal compliance in every jurisdiction.',
       leadership: 'Mr. Mesut Celik, Chief Executive Officer',
+    },
+  },
+  {
+    name: 'JC Worldwide Connections, LLC',
+    type: 'Strategic Partner',
+    location: 'Houston, Texas, USA',
+    logo: '/images/partners/jc-worldwide-logo.jpg',
+    logoSize: [800, 209],
+    url: 'https://www.jcworldwide.com',
+    domain: 'jcworldwide.com',
+    text: 'A United States business development and project delivery company that opens “corridors of opportunity” for companies expanding internationally, connecting clients with the right joint venture partners, buyers and sellers in fast-growing markets, and working on a success-based model.',
+    focus: ['Market Access & Joint Ventures', 'Construction & Project Management', 'Energy Corridor', 'Growth Strategy & Branding', 'Corridors of Opportunity'],
+    profile: {
+      areas: [
+        { title: 'International Market Access & Joint Ventures', text: 'A networking highway and cultural bridge that gives businesses accelerated international access, with a specialism in the Gulf Cooperation Council (GCC) countries and market entry through joint ventures with local partners.' },
+        { title: 'Construction & Project Management', text: 'More than 30 years managing multimillion-dollar construction projects in the United States, Qatar, the UAE and Iraq, including residential, hotel, commercial and mixed-use developments.' },
+        { title: 'Energy Corridor', text: 'Engineering and project management expertise in upstream oil and gas, and established relationships in the GCC, Asia and Russia that give buyers and sellers direct access to crude oil and refined petroleum products.' },
+        { title: 'Business Growth Strategy & Branding', text: 'More than 20 years implementing business growth strategies and branding initiatives, supported by cultural diversity experience in over 15 countries.' },
+        { title: 'Additional Corridors of Opportunity', text: 'Waste management, franchising, housing project placement, and Lean Six Sigma and continuous process improvement.' },
+      ],
+      alliance: 'Through its strategic alliance with Alkebulan Global, JC Worldwide Connections serves as Technology Infrastructure and Strategic Development Partner. It brings its technical feasibility, cost modelling, construction delivery and project management capability to data centre, vehicle manufacturing, housing, mining, renewable energy and technical training projects that Alkebulan Global originates and structures across Africa and the United States. Together, the two firms take projects from identification and government engagement through to construction, commissioning and handover, working to the same standards: verified counterparties, bankable project structures, and full legal compliance in every jurisdiction where they operate.',
+      leadership: 'Mr. Eric Williams, Chief Executive Officer',
     },
   },
   {

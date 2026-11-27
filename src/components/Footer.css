@@ -420,3 +420,115 @@
     to { background-position: -150% 0; }
   }
 }
+
+/* Phones: the developer credit first, then the copyright and Privacy Policy
+   in smaller text at the very bottom. */
+@media (max-width: 700px) {
+  .footer-bottom {
+    gap: 10px;
+    /* Right padding keeps the text clear of the floating back-to-top button */
+    padding: 20px 64px 26px 0;
+  }
+
+  .footer-bottom > p:first-child {
+    order: 2;
+    margin: 0;
+    font-size: 0.64rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.4);
+  }
+
+  .footer-bottom .footer-credit {
+    order: 1;
+    margin: 0;
+    font-size: 0.75rem;
+  }
+
+  /* Still an easy tap target, without stretching the line */
+  .footer-bottom .footer-legal {
+    margin-left: 8px;
+    padding: 6px 2px;
+    margin-block: -6px;
+  }
+}
+
+/* Tablets and phones (the brand block spans the full width): centre the
+   logo, the description, the office flags and the social icons */
+@media (max-width: 1100px) {
+  .footer-secret-logo {
+    width: fit-content;
+    margin-inline: auto;
+  }
+
+  .footer-brand {
+    text-align: center;
+  }
+
+  .footer-brand p {
+    margin-inline: auto;
+  }
+
+  .footer-flags,
+  .footer-social {
+    justify-content: center;
+  }
+}
+
+/* Phones: everything centred on one line with the brand block above, so the
+   footer reads as one balanced column. Company and Expertise stay side by
+   side, each centred in its half. */
+@media (max-width: 520px) {
+  .footer-col {
+    text-align: center;
+  }
+
+  .footer-col h3 {
+    margin-inline: auto;
+  }
+
+  .footer-col a {
+    justify-content: center;
+    margin-inline: auto;
+  }
+
+  /* Contact and address: icon and text centred together */
+  .footer-contact a {
+    width: fit-content;
+    align-items: center;
+  }
+
+  .footer-contact a span,
+  .footer-contact address {
+    text-align: center;
+  }
+
+  .footer-offices {
+    max-width: 320px;
+    margin-inline: auto;
+    padding-left: 0;
+  }
+}
+
+/* Phones: Stay Connected and the bottom lines centred too, matching the
+   rest of the footer. Equal side padding keeps the bottom text centred and
+   clear of the floating back-to-top button. */
+@media (max-width: 520px) {
+  .footer-subscribe {
+    justify-content: center;
+  }
+
+  .subscribe-text,
+  .subscribe-note {
+    text-align: center;
+  }
+
+  .subscribe-form {
+    margin-inline: auto;
+  }
+
+  .footer-bottom {
+    align-items: center;
+    padding-inline: 44px;
+    text-align: center;
+  }
+}

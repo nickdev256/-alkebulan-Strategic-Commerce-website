@@ -344,6 +344,21 @@
     transform: rotate(225deg);
     margin-top: 3px;
   }
+
+  /* Just chose a page from this dropdown: close it straight away, even
+     though the pointer is still over it. It opens again on the next hover. */
+  .nav-item.is-dismissed:hover .dropdown,
+  .nav-item.is-dismissed:focus-within .dropdown {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 8px);
+    transition-duration: 0.12s;
+  }
+
+  .nav-item.is-dismissed:hover .caret {
+    transform: rotate(45deg);
+    margin-top: -3px;
+  }
 }
 
 /* ---------- Menu button ---------- */

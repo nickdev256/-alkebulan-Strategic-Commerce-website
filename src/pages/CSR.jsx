@@ -2,6 +2,7 @@ import PageHero from '../components/PageHero.jsx';
 import CtaBand from '../components/CtaBand.jsx';
 import PhotoBreak from '../components/PhotoBreak.jsx';
 import Icon from '../components/Icon.jsx';
+import PartnerShowcase from '../components/PartnerShowcase.jsx';
 import { partnerOrgs } from '../content.js';
 import './CSR.css';
 
@@ -38,7 +39,7 @@ const audiences = [
 
 // Who we work with: these partner organizations, in this order. Profiles
 // live in content.js (partnerOrgs); add a name here to show another one.
-const workWith = ['İNFİNİTY PROJECT', 'Continental Founders™']
+const workWith = ['Continental Founders™']
   .map((name) => partnerOrgs.find((org) => org.name === name))
   .filter(Boolean);
 
@@ -142,97 +143,14 @@ export default function CSR() {
         </div>
       </section>
 
-      <section className="section csr-partners" aria-labelledby="who-we-work-with">
-        <div className="csr-partners-glow" aria-hidden="true" />
-        <div className="container">
-          <div className="section-head section-head--center">
-            <p className="eyebrow">Our Partners</p>
-            <h2 id="who-we-work-with">Who we work with</h2>
-            <p>
-              Organizations that share our commitment to responsible growth,
-              and help extend opportunity, capacity, and impact across Africa
-              and global markets.
-            </p>
-          </div>
-
-          <ul className="csr-audiences">
-            {audiences.map((item) => (
-              <li key={item.title}>
-                <span className="icon-badge">
-                  <Icon name={item.icon} />
-                </span>
-                <h3>{item.title}</h3>
-              </li>
-            ))}
-          </ul>
-
-          <ul className="csr-orgs">
-            {workWith.map((org) => (
-              <li key={org.name}>
-                <article className="csr-org">
-                  <header className="csr-org-head">
-                    <span className="csr-org-logo">
-                      <img
-                        src={org.logo}
-                        alt={`${org.name} logo`}
-                        width={org.logoSize[0]}
-                        height={org.logoSize[1]}
-                        loading="lazy"
-                      />
-                    </span>
-                    <div>
-                      <p className="csr-org-type">
-                        {org.type}
-                        {org.location && ` · ${org.location}`}
-                      </p>
-                      <h3>{org.name}</h3>
-                    </div>
-                  </header>
-
-                  <p className="csr-org-text">{org.text}</p>
-
-                  <ul className="csr-org-focus" aria-label={`${org.name} focus areas`}>
-                    {org.focus.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-
-                  {org.profile && (
-                    <details className="csr-org-profile">
-                      <summary>
-                        View full profile
-                        <Icon name="chevron-down" size={18} />
-                      </summary>
-                      <div className="csr-org-profile-body">
-                        <dl>
-                          {org.profile.areas.map((area) => (
-                            <div key={area.title}>
-                              <dt>{area.title}</dt>
-                              <dd>{area.text}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                        <p>{org.profile.alliance}</p>
-                        <p className="csr-org-lead">
-                          <strong>Leadership:</strong> {org.profile.leadership}
-                        </p>
-                      </div>
-                    </details>
-                  )}
-
-                  {org.url && (
-                    <a className="csr-org-link" href={org.url} target="_blank" rel="noopener noreferrer">
-                      Visit {org.domain}
-                      <Icon name="chevron-right" size={16} />
-                      <span className="visually-hidden"> (opens in a new tab)</span>
-                    </a>
-                  )}
-                </article>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <PartnerShowcase
+        id="who-we-work-with"
+        eyebrow="Our Partners"
+        title="Who we work with"
+        intro="Organizations that share our commitment to responsible growth, and help extend opportunity, capacity, and impact across Africa and global markets."
+        categories={audiences}
+        orgs={workWith}
+      />
 
       <CtaBand
         title="Partner for Sustainable Impact"

@@ -30,8 +30,8 @@ const REVEAL = [
   '.office-card',
   '.sector-grid li',
   '.partner-types li',
-  '.csr-audiences li',
-  '.csr-orgs > li',
+  '.org-audiences li',
+  '.org-cards > li',
   '.question-grid li',
   '.markets-card',
   '.advantage-list li',
@@ -49,7 +49,6 @@ const REVEAL = [
   '.explorer',
   '.roles',
   '.team-card',
-  '.partner-orgs li',
   '.country-partners-list li',
   '.projects-toolbar',
   '.places-head',
@@ -62,7 +61,6 @@ const WIPE = [
   '.brand-card img',
   '.leader-badge',
   '.team-card-photo',
-  '.partner-org-logo',
 ].join(',');
 
 // Headings whose lines rise into view.
@@ -309,6 +307,67 @@ export default function Motion() {
           });
       }
 
+      // Moving strips (countries and partner logos): the items rise and pop in
+      // one after another, and the strip speeds up while the page is being
+      // scrolled, then eases back to its normal pace.
+      const stripTicks = [];
+      gsap.utils.toArray('.places, .partners').forEach((section) => {
+        const items = gsap.utils.toArray(section.querySelectorAll('.ribbon-list li'));
+        if (items.length) {
+          gsap.from(items, {
+            autoAlpha: 0,
+            y: 46,
+            scale: 0.7,
+            rotation: (i) => (i % 2 ? 6 : -6),
+            duration: 1,
+            ease: 'back.out(1.8)',
+            stagger: 0.06,
+            scrollTrigger: { trigger: section, start: 'top 85%', once: true },
+            clearProps: CLEAR,
+          });
+        }
+
+        // GSAP drives the loop here (instead of the CSS animation) so its speed
+        // can change smoothly: faster while the page scrolls, easing to a stop
+        // on hover. The CSS loop comes back if these animations are removed.
+        const ribbon = section.querySelector('.ribbon');
+        const track = section.querySelector('.ribbon-track');
+        if (!ribbon || !track) return;
+        const duration = parseFloat(getComputedStyle(ribbon).getPropertyValue('--ribbon-speed')) || 40;
+        const reverse = ribbon.classList.contains('ribbon--reverse');
+        track.style.animation = 'none';
+        const loop = gsap.fromTo(
+          track,
+          { xPercent: reverse ? -50 : 0 },
+          { xPercent: reverse ? 0 : -50, duration, ease: 'none', repeat: -1 },
+        );
+
+        let hovered = false;
+        const onEnter = () => { hovered = true; };
+        const onLeave = () => { hovered = false; };
+        ribbon.addEventListener('mouseenter', onEnter);
+        ribbon.addEventListener('mouseleave', onLeave);
+
+        // Scroll speed is measured every frame from the page position, so it
+        // works with smooth scrolling (Lenis) on or off. The speed is only
+        // written when it actually changes.
+        let rate = 1;
+        let boost = 1;
+        let lastY = window.scrollY;
+        const tick = (time, deltaTime) => {
+          const y = window.scrollY;
+          const speed = Math.abs(y - lastY) / Math.max(deltaTime, 1); // px per ms
+          lastY = y;
+          boost = Math.max(boost + (1 - boost) * 0.04, gsap.utils.clamp(1, 5, 1 + speed * 2));
+          const target = hovered ? 0 : boost;
+          const next = rate + (target - rate) * 0.12;
+          rate = Math.abs(next - target) < 0.005 ? target : next;
+          if (loop.timeScale() !== rate) loop.timeScale(rate);
+        };
+        gsap.ticker.add(tick);
+        stripTicks.push({ tick, track, ribbon, onEnter, onLeave });
+      });
+
       // Photos wipe up from the bottom, with a slow zoom on the image inside.
       // Inner pages: a deeper wipe from the corner and a bigger zoom.
       gsap.utils.toArray(WIPE).forEach((el) => {
@@ -397,6 +456,12 @@ export default function Motion() {
       const timer = setTimeout(refresh, 800);
 
       return () => {
+        stripTicks.forEach(({ tick, track, ribbon, onEnter, onLeave }) => {
+          gsap.ticker.remove(tick);
+          ribbon.removeEventListener('mouseenter', onEnter);
+          ribbon.removeEventListener('mouseleave', onLeave);
+          track.style.animation = '';
+        });
         window.removeEventListener('load', refresh);
         clearTimeout(timer);
         splits.forEach((split) => split.revert());

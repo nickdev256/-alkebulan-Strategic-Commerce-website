@@ -9,6 +9,7 @@ import OrgChart, { ProfileDialog } from '../components/OrgChart.jsx';
 import { ceo, advisors, cfLeads, techLeads } from '../team.js';
 import { subPages } from '../navigation.js';
 import { advantages, partnerOrgs } from '../content.js';
+import PartnerShowcase from '../components/PartnerShowcase.jsx';
 import './About.css';
 
 const pages = {
@@ -297,62 +298,13 @@ function StrategicPartners() {
         </div>
       </section>
 
-      <section className="section section--white">
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">Partner Organizations</p>
-            <h2>Working together across our ecosystem</h2>
-            <p>
-              Alkebulan Global works alongside partner organizations that
-              extend what we offer: across trade, contracting and investment,
-              entrepreneurship and leadership, and technology.
-            </p>
-          </div>
-
-          <ul className="partner-orgs">
-            {partnerOrgs.map((org) => {
-              const body = (
-                <>
-                  <span className="partner-org-logo">
-                    <img src={org.logo} alt={org.name} width={org.logoSize[0]} height={org.logoSize[1]} loading="lazy" />
-                  </span>
-                  <span className="partner-org-body">
-                    <span className="partner-org-type">
-                      {org.type}
-                      {org.location && ` · ${org.location}`}
-                    </span>
-                    <span className="partner-org-name">{org.name}</span>
-                    <span className="partner-org-text">{org.text}</span>
-                    <span className="partner-org-focus">
-                      {org.focus.map((item) => (
-                        <span key={item}>{item}</span>
-                      ))}
-                    </span>
-                    {org.url && (
-                      <span className="partner-org-link">
-                        Visit {org.domain}
-                        <span className="visually-hidden"> (opens in a new tab)</span>
-                      </span>
-                    )}
-                  </span>
-                </>
-              );
-
-              return (
-                <li key={org.name}>
-                  {org.url ? (
-                    <a className="partner-org" href={org.url} target="_blank" rel="noopener noreferrer">
-                      {body}
-                    </a>
-                  ) : (
-                    <div className="partner-org">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
+      <PartnerShowcase
+        id="partner-organizations"
+        eyebrow="Partner Organizations"
+        title="Working together across our ecosystem"
+        intro="Alkebulan Global works alongside partner organizations that extend what we offer: across trade, contracting and investment, entrepreneurship and leadership, and technology."
+        orgs={partnerOrgs}
+      />
 
       <section className="section">
         <div className="container split">
