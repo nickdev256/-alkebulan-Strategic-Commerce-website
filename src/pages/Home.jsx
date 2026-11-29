@@ -84,7 +84,7 @@ const placeItems = [0, 1].flatMap((round) => [
 const facts = [
   { label: 'Founder & CEO', value: 'Ambassador Dr. Karen L. Booker', link: '/about/our-team' },
   { label: 'Headquarters', value: 'One World Trade Center, New York' },
-  { label: 'Satellite offices', value: 'Mozambique, Nigeria, Uganda, Zambia, Namibia, Kenya, Qatar' },
+  { label: 'Satellite offices', value: 'Mozambique, Nigeria, Uganda, Zambia, Namibia, Kenya, Qatar, Turkey' },
   { label: 'Connecting', value: 'Africa, the U.S., the Caribbean & global markets' },
 ];
 

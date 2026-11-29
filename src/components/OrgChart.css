@@ -996,8 +996,8 @@
   padding: 30px 40px;
 }
 
-/* Country partners: one row of 8 on wide screens; on smaller screens a
-   centred, wrapping row so the last flags sit in the middle (4 + 4, then
+/* Country partners: one row of 9 on wide screens; on smaller screens a
+   centred, wrapping row so the last flags sit in the middle (5 + 4, then
    rows of 3 and pairs) instead of one left alone on the left. */
 .country-partners-list {
   display: flex;
@@ -1006,12 +1006,12 @@
 }
 
 .country-partners-list li {
-  flex: 0 1 calc((100% - 7 * 16px) / 8);
+  flex: 0 1 calc((100% - 8 * 16px) / 9);
 }
 
 @media (max-width: 1000px) {
   .country-partners-list li {
-    flex-basis: calc((100% - 3 * 16px) / 4);
+    flex-basis: calc((100% - 4 * 16px) / 5);
   }
 }
 

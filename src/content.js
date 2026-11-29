@@ -83,6 +83,7 @@ export const offices = [
   { country: 'Namibia', code: 'na', role: 'Satellite office' },
   { country: 'Kenya', code: 'ke', role: 'Satellite office' },
   { country: 'Qatar', code: 'qa', role: 'Satellite office' },
+  { country: 'Turkey', code: 'tr', role: 'Satellite office' },
 ];
 
 // Partner logos shown in the moving strip on the Home page.

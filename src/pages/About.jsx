@@ -172,6 +172,7 @@ const priorityMarkets = [
   { country: 'Zambia', code: 'zm' },
   { country: 'Kenya', code: 'ke' },
   { country: 'Qatar', code: 'qa' },
+  { country: 'Turkey', code: 'tr' },
 ];
 
 const globalReach = ['United States', 'Caribbean', 'Europe', 'Gulf region', 'Asia'];

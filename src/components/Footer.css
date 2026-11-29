@@ -533,9 +533,27 @@
   }
 }
 
-/* Small phones: all eight office flags on one row */
+/* Small phones: all nine office flags on one row */
 @media (max-width: 400px) {
   .footer-flags {
-    gap: 7px;
+    gap: 5px;
+  }
+
+  .footer-flags img {
+    width: 26px;
+    height: 18px;
+  }
+}
+
+/* Desktop: the brand column is narrow, so slightly smaller flags keep all
+   nine offices on one row */
+@media (min-width: 1101px) {
+  .footer-flags {
+    gap: 5px;
+  }
+
+  .footer-flags img {
+    width: 24px;
+    height: 16px;
   }
 }
