@@ -532,3 +532,10 @@
     text-align: center;
   }
 }
+
+/* Small phones: all eight office flags on one row */
+@media (max-width: 400px) {
+  .footer-flags {
+    gap: 7px;
+  }
+}

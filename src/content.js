@@ -81,6 +81,7 @@ export const offices = [
   { country: 'Uganda', code: 'ug', role: 'Satellite office' },
   { country: 'Zambia', code: 'zm', role: 'Satellite office' },
   { country: 'Namibia', code: 'na', role: 'Satellite office' },
+  { country: 'Kenya', code: 'ke', role: 'Satellite office' },
   { country: 'Qatar', code: 'qa', role: 'Satellite office' },
 ];
 
@@ -146,13 +147,13 @@ export const partnerOrgs = [
         { title: 'Investment', text: 'Project, equity, and joint-venture investments.' },
       ],
       alliance: 'Through its strategic alliance with Alkebulan Global, İNFİNİTY PROJECT brings its contracting capacity, international trade channels, metals and gold-market access, machinery supply, and investment capital to projects that Alkebulan Global originates and structures across Africa. Both firms operate under the highest standards of responsible sourcing, verified counterparties, and full legal compliance in every jurisdiction.',
-      leadership: 'Mr. Mesut Celik, Chief Executive Officer',
+      leadership: 'Mr. Mesut Celik, Chief Executive Officer, and Mr. Abdulrahman A. A. Al-Baker, Co-Founder and Strategic Partner in Qatar, Turkey and Kenya.',
     },
   },
   {
     name: 'JC Worldwide Connections, LLC',
     type: 'Strategic Partner',
-    location: 'Houston, Texas, USA',
+    location: 'Houston, Texas',
     logo: '/images/partners/jc-worldwide-logo.jpg',
     logoSize: [800, 209],
     url: 'https://www.jcworldwide.com',

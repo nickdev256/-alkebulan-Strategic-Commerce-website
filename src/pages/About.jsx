@@ -4,7 +4,7 @@ import PageHero from '../components/PageHero.jsx';
 import CtaBand from '../components/CtaBand.jsx';
 import PhotoBreak from '../components/PhotoBreak.jsx';
 import Icon from '../components/Icon.jsx';
-import SocialIcon from '../components/SocialIcon.jsx';
+import { BrandSocialIcon } from '../components/SocialIcon.jsx';
 import OrgChart, { ProfileDialog } from '../components/OrgChart.jsx';
 import { ceo, advisors, cfLeads, techLeads } from '../team.js';
 import { subPages } from '../navigation.js';
@@ -170,6 +170,7 @@ const priorityMarkets = [
   { country: 'Nigeria', code: 'ng' },
   { country: 'Uganda', code: 'ug' },
   { country: 'Zambia', code: 'zm' },
+  { country: 'Kenya', code: 'ke' },
   { country: 'Qatar', code: 'qa' },
 ];
 
@@ -271,6 +272,10 @@ const businessModel = [
   'Project enablement',
 ];
 
+// Partner organizations shown on Strategic Partners (Continental Founders is
+// featured on the Responsibility page instead).
+const strategicPartnerOrgs = partnerOrgs.filter((org) => org.name !== 'Continental Founders™');
+
 function StrategicPartners() {
   return (
     <>
@@ -302,8 +307,8 @@ function StrategicPartners() {
         id="partner-organizations"
         eyebrow="Partner Organizations"
         title="Working together across our ecosystem"
-        intro="Alkebulan Global works alongside partner organizations that extend what we offer: across trade, contracting and investment, entrepreneurship and leadership, and technology."
-        orgs={partnerOrgs}
+        intro="Alkebulan Global works alongside partner organizations that extend what we offer: across trade, construction and contracting, investment, energy, and technology."
+        orgs={strategicPartnerOrgs}
       />
 
       <section className="section">
@@ -502,11 +507,11 @@ function OurTeam() {
                       rel="noopener noreferrer"
                       aria-label={`${ceo.name} on ${item.name}`}
                     >
-                      <SocialIcon name={item.icon} />
+                      <BrandSocialIcon name={item.icon} />
                     </a>
                   ) : (
                     <span title={`${item.name} (link coming soon)`}>
-                      <SocialIcon name={item.icon} />
+                      <BrandSocialIcon name={item.icon} />
                     </span>
                   )}
                 </li>

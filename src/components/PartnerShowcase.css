@@ -377,6 +377,13 @@
     width: min(100%, 200px);
     height: 92px;
   }
+
+  /* Narrower cards: keep the partner label on one line */
+  .org-cards--many .org-card-type {
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
 }
 
 @media (min-width: 861px) and (max-width: 1099px) {

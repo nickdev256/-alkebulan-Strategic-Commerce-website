@@ -350,18 +350,20 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid var(--navy-900);
   border-radius: 50%;
-  color: var(--navy-900);
-  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 6px 14px -8px rgba(11, 26, 46, 0.55);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.leader-social svg {
+  display: block;
+  border-radius: 50%;
 }
 
 .leader-social a:hover,
 .leader-social li > span:hover {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: var(--navy-950);
   transform: translateY(-3px);
+  box-shadow: 0 10px 20px -8px rgba(11, 26, 46, 0.6);
 }
 
 .leader-social a:focus-visible {
@@ -851,5 +853,14 @@
     margin: 0;
     font-size: 1rem;
     line-height: 1.25;
+  }
+}
+
+/* Team cards: an odd last card (e.g. three advisors) sits centred on its row */
+@media (min-width: 1001px) {
+  .team-grid > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 24px) / 2);
   }
 }

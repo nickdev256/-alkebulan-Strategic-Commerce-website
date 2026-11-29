@@ -27,11 +27,36 @@ export const ceo = {
 export const advisors = [
   {
     name: 'Christian Anako',
-    role: 'Senior Global Strategic Advisor',
+    role: 'Chief Operation Officer',
     org: 'Alkebulan Global LLC',
     photo: '/images/team/christian-anako.jpg',
     remit: ['International Strategy', 'Global Partnerships', 'Project Development', 'Advisory Coordination'],
   },
+  
+  {
+    name: 'Dr. Camilo Keshavji',
+    role: 'General Counsel & Executive Board Member',
+    org: 'Alkebulan Global LLC',
+    photo: '/images/team/camilo-keshavji.jpg',
+    remit: [
+      'Corporate & Commercial Law',
+      'Energy & Infrastructure',
+      'Public-Private Partnerships',
+      'Procurement',
+      'Administrative Law',
+      'Arbitration & Dispute Resolution',
+    ],
+    bio: [
+      'Dr. Camilo Keshavji is a Mozambican lawyer with over 19 years of experience in corporate, commercial, administrative and private and procurement law. He is admitted to the Mozambican Bar and is a certified arbitrator and member of the Centro de Arbitragem, Conciliação e Mediação (CACM).',
+      '',
+      'His practice focuses on structuring and protecting cross-border investment and commercial transactions, with particular emphasis on energy and infrastructure projects, public-private partnerships, procurement, joint ventures and strategic alliance agreements. He advises investors and partners on regulatory compliance, contract negotiation and dispute resolution.',
+      '',
+      'At Alkebulan Global, he serves as General Counsel and Executive Board Member, leading the legal review of the company’s partnership agreements and transactions in Mozambique and the wider Southern African region.',
+      '',
+      'Attorney-at-Law, admitted to the Mozambican Bar | Arbitrator (CACM). Jurisdiction: Mozambique, with cross-border work across Southern Africa.',
+    ],
+  },
+
   {
     name: 'Jackline Namusisi',
     role: 'Global Executive Assistant & Diplomatic Procurement Advisor',
@@ -74,7 +99,7 @@ export const techLeads = [
     org: 'Eth-Tech Solutions',
     photo: '/images/team/dave-kwagala.jpg',
     // Email address for the envelope icon on the Our Team card (e.g. 'name@example.com').
-    email: '',
+    email: 'kwagaladave23@gmail.com',
     bio: [
       'Dave is a Co-Founder and CEO of Eth-Tech Solutions, where he leads strategy and oversees staffing,',
       'project management, business development, marketing, and operations. Having worked with government agencies,',
