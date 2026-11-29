@@ -13,6 +13,7 @@ import rateLimit from 'express-rate-limit';
 import contactRoutes from './routes/contactRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import teamRoutes from './routes/teamRoutes.js'; // NEW: Team management
 
 // ==========================================
 // APP CONFIGURATION
@@ -225,6 +226,18 @@ app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/admin', adminRoutes);
 
 // ==========================================
+// TEAM MANAGEMENT - NEW
+// ==========================================
+
+// GET    /api/team
+// GET    /api/team/:id
+// POST   /api/team
+// PUT    /api/team/:id
+// DELETE /api/team/:id
+
+app.use('/api/team', teamRoutes);
+
+// ==========================================
 // UNKNOWN API ROUTES
 // ==========================================
 
@@ -293,6 +306,7 @@ const server = app.listen(PORT, () => {
   console.log('Contact routes: registered');
   console.log('Newsletter routes: registered');
   console.log('Administrator routes: registered');
+  console.log('Team management routes: registered'); // NEW
   console.log('==========================================');
 });
 
