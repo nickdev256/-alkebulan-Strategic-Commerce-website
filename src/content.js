@@ -76,14 +76,14 @@ export const advantages = [
 // organizational chart.
 export const offices = [
   { country: 'United States', code: 'us', role: 'Headquarters · New York' },
+  { country: 'Qatar', code: 'qa', role: 'Satellite office' },
+  { country: 'Turkey', code: 'tr', role: 'Satellite office' },
+  { country: 'Namibia', code: 'na', role: 'Satellite office' },
   { country: 'Mozambique', code: 'mz', role: 'Satellite office' },
   { country: 'Nigeria', code: 'ng', role: 'Satellite office' },
   { country: 'Uganda', code: 'ug', role: 'Satellite office' },
   { country: 'Zambia', code: 'zm', role: 'Satellite office' },
-  { country: 'Namibia', code: 'na', role: 'Satellite office' },
   { country: 'Kenya', code: 'ke', role: 'Satellite office' },
-  { country: 'Qatar', code: 'qa', role: 'Satellite office' },
-  { country: 'Turkey', code: 'tr', role: 'Satellite office' },
 ];
 
 // Partner logos shown in the moving strip on the Home page.
@@ -109,6 +109,14 @@ export const partners = [
     url: 'https://www.jcworldwide.com',
   },
   {
+    name: 'ShineGreen Energy',
+    type: 'Strategic Partner',
+    logo: '/images/partners/shinegreen-energy-logo.jpg',
+    width: 720,
+    height: 641,
+    url: 'https://www.shinegreenenergy.com',
+  },
+  {
     name: 'Continental Founders',
     type: 'Nonprofit Partner',
     logo: '/images/team/continental-founders-logo.jpg',
@@ -128,8 +136,9 @@ export const partners = [
 
 // Partner organization profiles, shown on the Strategic Partners page and in
 // "Who we work with" on the Responsibility page. `url`, `location` and
-// `profile` are optional. The İNFİNİTY PROJECT and JC Worldwide Connections
-// texts are the profiles each company provided for publication.
+// `profile` are optional. The İNFİNİTY PROJECT, JC Worldwide Connections and
+// ShineGreen Energy texts are the profiles each company provided for
+// publication. `profile.alliance` is one paragraph, or a list of paragraphs.
 export const partnerOrgs = [
   {
     name: 'İNFİNİTY PROJECT',
@@ -171,6 +180,35 @@ export const partnerOrgs = [
       ],
       alliance: 'Through its strategic alliance with Alkebulan Global, JC Worldwide Connections serves as Technology Infrastructure and Strategic Development Partner. It brings its technical feasibility, cost modelling, construction delivery and project management capability to data centre, vehicle manufacturing, housing, mining, renewable energy and technical training projects that Alkebulan Global originates and structures across Africa and the United States. Together, the two firms take projects from identification and government engagement through to construction, commissioning and handover, working to the same standards: verified counterparties, bankable project structures, and full legal compliance in every jurisdiction where they operate.',
       leadership: 'Mr. Eric Williams, Chief Executive Officer',
+    },
+  },
+  {
+    name: 'ShineGreen Energy Inc.',
+    type: 'Strategic Partner',
+    location: 'Orlando, Florida',
+    logo: '/images/partners/shinegreen-energy-logo.jpg',
+    logoSize: [720, 641],
+    // Logo has its own dark background, so it fills the logo tile edge to edge
+    logoFill: true,
+    url: 'https://www.shinegreenenergy.com',
+    domain: 'shinegreenenergy.com',
+    text: 'A U.S.-headquartered solar technology and engineering, procurement, and construction (EPC) company that manufactures high-efficiency solar panels in the United States and delivers renewable energy, green manufacturing, and electric mobility projects for governments, utilities, and investors.',
+    focus: ['Utility-Scale Solar EPC', 'Green Manufacturing', 'Electric Mobility', 'Government & Infrastructure', 'Integrated Renewables', 'Project Finance'],
+    profile: {
+      areas: [
+        { title: 'Utility-Scale Solar EPC', text: 'Complete engineering, procurement, and construction of solar farms, from feasibility studies to commissioning and grid connection.' },
+        { title: 'Green Technology Manufacturing', text: 'U.S. production of high-efficiency solar modules, including TOPCon and bifacial technologies, and the establishment of green technology manufacturing facilities in partner countries.' },
+        { title: 'Electric Mobility', text: 'Electric buses and other electric vehicles, charging infrastructure, and assembly factories for these products.' },
+        { title: 'Government and Infrastructure Projects', text: 'National solar programmes, public-private partnerships, and green industrial parks, delivered with ministries, energy agencies, and development banks.' },
+        { title: 'Integrated Renewable Energy Solutions', text: 'Solar-plus-storage, hybrid and off-grid systems, and waste-to-energy.' },
+        { title: 'Project Finance and Bankability', text: 'Structuring projects with international financing, government guarantees, and export credit agency support.' },
+      ],
+      alliance: [
+        'ShineGreen Energy Inc. is based in Orlando, Florida. Its leadership team has partner experience in North America, Africa, Latin America, and the Middle East.',
+        'Through its strategic alliance with Alkebulan Global, ShineGreen Energy brings its EPC capability, green technology manufacturing capacity, electric mobility solutions, and project-finance experience to energy, manufacturing, transport, infrastructure, and housing projects that Alkebulan Global originates and structures across Africa. Together, the two firms help African nations meet growing energy demand, achieve greater energy independence, and create local jobs, skills, and supply chains. Both firms work to the same standards: verified counterparties, bankable project structures, and full legal compliance in every jurisdiction where they operate.',
+        'In Erongo, it is proposed as the green-energy and smart-city partner for the housing pipeline, the Alkebulan Shores smart village, and the Indigenous Communities Housing and Energy Initiative (Project 01); the electric mobility factory and battery plant (Projects 02 and 03); and solar power for community infrastructure (Project 07).',
+      ],
+      leadership: 'Mr. Jimy Mertune, Founder & Chief Executive Officer',
     },
   },
   {

@@ -66,7 +66,7 @@ function PartnerCard({ org }) {
   return (
     <article className="org-card">
       <header className="org-card-head">
-        <span className="org-card-logo">
+        <span className={`org-card-logo${org.logoFill ? ' org-card-logo--fill' : ''}`}>
           <img
             src={org.logo}
             alt={`${org.name} logo`}
@@ -115,7 +115,9 @@ function PartnerCard({ org }) {
                 </div>
               ))}
             </dl>
-            <p>{org.profile.alliance}</p>
+            {[].concat(org.profile.alliance).map((paragraph) => (
+              <p key={paragraph.slice(0, 40)}>{paragraph}</p>
+            ))}
             <p className="org-card-lead">
               <strong>Leadership:</strong> {org.profile.leadership}
             </p>

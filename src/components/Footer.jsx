@@ -321,8 +321,8 @@ export default function Footer() {
             </a>
 
             <p className="footer-offices">
-              Satellite offices in Mozambique, Nigeria, Uganda,
-              Zambia, Namibia, Kenya, Qatar, and Turkey.
+              Satellite offices in Qatar, Turkey, Namibia, Mozambique,
+              Nigeria, Uganda, Zambia, and Kenya.
             </p>
           </div>
         </div>

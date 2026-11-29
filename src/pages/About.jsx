@@ -165,14 +165,14 @@ function CompanySnapshot() {
 
 const priorityMarkets = [
   { country: 'United States', code: 'us' },
+  { country: 'Qatar', code: 'qa' },
+  { country: 'Turkey', code: 'tr' },
   { country: 'Namibia', code: 'na' },
   { country: 'Mozambique', code: 'mz' },
   { country: 'Nigeria', code: 'ng' },
   { country: 'Uganda', code: 'ug' },
   { country: 'Zambia', code: 'zm' },
   { country: 'Kenya', code: 'ke' },
-  { country: 'Qatar', code: 'qa' },
-  { country: 'Turkey', code: 'tr' },
 ];
 
 const globalReach = ['United States', 'Caribbean', 'Europe', 'Gulf region', 'Asia'];
@@ -454,11 +454,17 @@ function TeamCard({ person, onOpen }) {
         </button>
         {'email' in person &&
           (person.email ? (
-            <a className="team-card-email" href={`mailto:${person.email}`} aria-label={`Email ${person.name}`}>
+            <a
+              className="team-card-email team-card-email--live"
+              href={`mailto:${person.email}`}
+              title={person.email}
+              aria-label={`Email ${person.name} at ${person.email}`}
+            >
               <Icon name="mail" size={18} />
+              <span>Email</span>
             </a>
           ) : (
-            <span className="team-card-email" title="Email address coming soon">
+            <span className="team-card-email team-card-email--soon" title="Email address coming soon">
               <Icon name="mail" size={18} />
             </span>
           ))}
@@ -538,16 +544,16 @@ function OurTeam() {
             ))}
           </ul>
 
-          <h3 className="team-group-title">Nonprofit Partner: Continental Founders</h3>
+          <h3 className="team-group-title">Technology Partner: Eth-Tech Solutions</h3>
           <ul className="team-grid">
-            {cfLeads.map((person) => (
+            {techLeads.map((person) => (
               <TeamCard key={person.name} person={person} onOpen={setProfile} />
             ))}
           </ul>
 
-          <h3 className="team-group-title">Technology Partner: Eth-Tech Solutions</h3>
+          <h3 className="team-group-title">Nonprofit Partner: Continental Founders</h3>
           <ul className="team-grid">
-            {techLeads.map((person) => (
+            {cfLeads.map((person) => (
               <TeamCard key={person.name} person={person} onOpen={setProfile} />
             ))}
           </ul>

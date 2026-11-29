@@ -641,3 +641,18 @@
     margin-inline: auto;
   }
 }
+
+/* Logos with their own dark background fill the tile edge to edge */
+.org-card-logo--fill {
+  padding: 0;
+  overflow: hidden;
+  border-color: transparent;
+}
+
+.org-card-logo--fill img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+}

@@ -159,7 +159,7 @@ const sections = [
     body: (
       <p>
         Our headquarters is in the United States and we have offices in
-        Mozambique, Nigeria, Uganda, Zambia, Namibia, Kenya, Qatar, and Turkey. Your information is held in the United
+        Qatar, Turkey, Namibia, Mozambique, Nigeria, Uganda, Zambia, and Kenya. Your information is held in the United
         States and may be shared with one of these offices if they are handling
         your inquiry.
       </p>

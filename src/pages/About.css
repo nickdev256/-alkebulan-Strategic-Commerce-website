@@ -864,3 +864,41 @@
     width: calc((100% - 24px) / 2);
   }
 }
+
+/* A working email address: a solid gold "Email" button that clearly invites
+   a click. Without an address yet, the envelope stays a faint outline. */
+.team-card-email--live {
+  display: inline-flex;
+  gap: 8px;
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-color: var(--gold);
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 8px 18px -10px rgba(138, 106, 31, 0.8);
+  color: var(--navy-950);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.team-card-email--live:hover,
+.team-card-email--live:focus-visible {
+  border-color: var(--navy-900);
+  background: var(--navy-900);
+  color: var(--gold-light);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 22px -12px rgba(11, 26, 46, 0.8);
+}
+
+.team-card-email--soon {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.team-card-email--soon:hover {
+  border-color: var(--navy-900);
+  background: transparent;
+  color: var(--navy-900);
+}
