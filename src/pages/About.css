@@ -856,15 +856,6 @@
   }
 }
 
-/* Team cards: an odd last card (e.g. three advisors) sits centred on its row */
-@media (min-width: 1001px) {
-  .team-grid > li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc((100% - 24px) / 2);
-  }
-}
-
 /* A working email address: a solid gold "Email" button that clearly invites
    a click. Without an address yet, the envelope stays a faint outline. */
 .team-card-email--live {
@@ -872,10 +863,10 @@
   gap: 8px;
   width: auto;
   padding: 0 18px 0 14px;
-  border-color: var(--gold);
+  border-color: rgba(201, 162, 74, 0.55);
   border-radius: 999px;
-  background: var(--gold);
-  box-shadow: 0 8px 18px -10px rgba(138, 106, 31, 0.8);
+  background: rgba(228, 199, 127, 0.55);
+  box-shadow: 0 8px 18px -12px rgba(138, 106, 31, 0.55);
   color: var(--navy-950);
   font-size: 0.875rem;
   font-weight: 700;

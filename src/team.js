@@ -30,6 +30,8 @@ export const advisors = [
     role: 'Chief Operation Officer',
     org: 'Alkebulan Global LLC',
     photo: '/images/team/christian-anako.jpg',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     remit: ['International Strategy', 'Global Partnerships', 'Project Development', 'Advisory Coordination'],
   },
   
@@ -38,6 +40,8 @@ export const advisors = [
     role: 'General Counsel & Executive Board Member',
     org: 'Alkebulan Global LLC',
     photo: '/images/team/camilo-keshavji.jpg',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     remit: [
       'Corporate & Commercial Law',
       'Energy & Infrastructure',
@@ -62,6 +66,8 @@ export const advisors = [
     role: 'Global Executive Assistant & Diplomatic Procurement Advisor',
     org: 'Alkebulan Global LLC',
     photo: '/images/team/jackline-namusisi.jpg',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     remit: [
       'Executive Representation',
       'Documentation Support',
@@ -80,6 +86,8 @@ export const cfLeads = [
     role: 'Vice Chair, Operations',
     org: 'Continental Founders',
     photo: '/images/team/sharneise-allen.jpg',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     bio: 'Sharneise Allen is an education leader, entrepreneur, and youth development strategist with extensive experience designing transformational programs for students, educators, athletes, and communities. She works across entrepreneurship, financial literacy, leadership, SEL, workforce readiness, and sports-based mentorship.',
   },
   {
@@ -87,6 +95,8 @@ export const cfLeads = [
     role: 'Vice Chair, Strategic Relations',
     org: 'Continental Founders',
     photo: '/images/team/zaneta-brown-ingles.jpg',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     bio: 'Dr. Zaneta Brown-Ingles, Ed.D., is an educational leader, author, consultant, strategist, and advocate with more than 20 years of experience in K–12 education, literacy, leadership development, and strategic partnerships.',
   },
 ];
@@ -123,7 +133,8 @@ export const techLeads = [
     org: 'Eth-Tech Solutions',
     photo: '/images/team/nicholas-ssentongo.jpg',
     // Email address for the envelope icon on the Our Team card (e.g. 'name@example.com').
-    email: '',
+    // Company inbox until this person's own address is added.
+    email: 'info@alkebulan-global.com',
     bio: [
       "Nicholas Ssentongo is the Founder and Chief Executive Officer of Eth-Tech Solutions, where he leads the company's vision,",
       'technology strategy and delivery of innovative digital solutions. With a strong background in software engineering, web development',
