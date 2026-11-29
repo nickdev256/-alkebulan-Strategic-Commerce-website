@@ -368,6 +368,55 @@ export default function Motion() {
         stripTicks.push({ tick, track, ribbon, onEnter, onLeave });
       });
 
+      // Partner showcase background: soft orbs drift, gold rings turn and
+      // breathe, small sparks float, and the layer drifts slightly with the
+      // scroll. The loops only run while the section is on screen.
+      gsap.utils.toArray('.showcase-circles').forEach((layer) => {
+        const q = gsap.utils.selector(layer);
+        const loops = [];
+        q('.showcase-orb').forEach((orb, i) => {
+          loops.push(gsap.to(orb, {
+            x: gsap.utils.random(-90, 90),
+            y: gsap.utils.random(-70, 70),
+            scale: gsap.utils.random(0.85, 1.2),
+            duration: gsap.utils.random(9, 14),
+            delay: i * 0.8,
+            ease: 'sine.inOut',
+            repeat: -1,
+            yoyo: true,
+            paused: true,
+          }));
+        });
+        q('.showcase-ring').forEach((ring, i) => {
+          loops.push(gsap.to(ring, { rotation: i % 2 ? -360 : 360, duration: 40 + i * 15, ease: 'none', repeat: -1, paused: true }));
+          loops.push(gsap.to(ring, { scale: 1.12, opacity: 0.55, duration: 5 + i, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true }));
+        });
+        q('.showcase-spark').forEach((spark) => {
+          loops.push(gsap.to(spark, {
+            x: gsap.utils.random(-16, 16),
+            y: gsap.utils.random(-44, -16),
+            opacity: gsap.utils.random(0.25, 0.95),
+            duration: gsap.utils.random(3, 6),
+            delay: gsap.utils.random(0, 2),
+            ease: 'sine.inOut',
+            repeat: -1,
+            yoyo: true,
+            paused: true,
+          }));
+        });
+        ScrollTrigger.create({
+          trigger: layer.parentElement,
+          start: 'top bottom',
+          end: 'bottom top',
+          onToggle: (self) => loops.forEach((tween) => (self.isActive ? tween.play() : tween.pause())),
+        });
+        gsap.fromTo(
+          layer,
+          { yPercent: -6 },
+          { yPercent: 6, ease: 'none', scrollTrigger: { trigger: layer.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } },
+        );
+      });
+
       // Photos wipe up from the bottom, with a slow zoom on the image inside.
       // Inner pages: a deeper wipe from the corner and a bigger zoom.
       gsap.utils.toArray(WIPE).forEach((el) => {

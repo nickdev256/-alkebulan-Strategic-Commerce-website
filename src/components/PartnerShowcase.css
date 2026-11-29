@@ -37,6 +37,107 @@
   pointer-events: none;
 }
 
+/* Decorative circles: soft glowing orbs, thin gold rings and small sparks
+   behind the cards. Positioned here; GSAP moves them (Motion.jsx). */
+.showcase-circles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.showcase-circles > span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.showcase-orb {
+  filter: blur(48px);
+}
+
+.showcase-orb--gold-a {
+  top: -6%;
+  left: -8%;
+  width: clamp(240px, 32vw, 460px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(201, 162, 74, 0.44), transparent 68%);
+}
+
+.showcase-orb--blue {
+  top: 30%;
+  right: -10%;
+  width: clamp(280px, 36vw, 520px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(64, 120, 200, 0.4), transparent 68%);
+}
+
+.showcase-orb--gold-b {
+  bottom: -10%;
+  left: 30%;
+  width: clamp(220px, 28vw, 400px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(228, 199, 127, 0.24), transparent 70%);
+}
+
+.showcase-ring {
+  border: 1px solid rgba(228, 199, 127, 0.34);
+  box-shadow: 0 0 46px -10px rgba(228, 199, 127, 0.32), inset 0 0 46px -16px rgba(228, 199, 127, 0.26);
+}
+
+.showcase-ring--a {
+  top: 6%;
+  right: 6%;
+  width: clamp(160px, 18vw, 260px);
+  aspect-ratio: 1;
+}
+
+.showcase-ring--b {
+  bottom: 8%;
+  left: -4%;
+  width: clamp(220px, 26vw, 380px);
+  aspect-ratio: 1;
+  border-color: rgba(228, 199, 127, 0.24);
+}
+
+.showcase-ring--dashed {
+  top: 18%;
+  left: 12%;
+  width: clamp(120px, 12vw, 180px);
+  aspect-ratio: 1;
+  border: 1.5px dashed rgba(228, 199, 127, 0.42);
+  box-shadow: none;
+}
+
+.showcase-spark {
+  width: 6px;
+  height: 6px;
+  background: var(--gold-light);
+  box-shadow: 0 0 14px 4px rgba(228, 199, 127, 0.6);
+  opacity: 0.85;
+}
+
+.showcase-spark--1 { top: 14%; left: 28%; }
+.showcase-spark--2 { top: 22%; right: 22%; width: 4px; height: 4px; }
+.showcase-spark--3 { top: 58%; left: 6%; }
+.showcase-spark--4 { top: 70%; right: 8%; width: 5px; height: 5px; }
+.showcase-spark--5 { bottom: 12%; left: 46%; width: 4px; height: 4px; }
+.showcase-spark--6 { top: 40%; left: 52%; width: 3px; height: 3px; opacity: 0.5; }
+
+/* Phones: fewer, smaller decorations so the cards stay the focus */
+@media (max-width: 600px) {
+  .showcase-circles > .showcase-ring--b,
+  .showcase-circles > .showcase-spark--5,
+  .showcase-circles > .showcase-spark--6 {
+    display: none;
+  }
+
+  .showcase-orb {
+    filter: blur(36px);
+  }
+}
+
 .partner-showcase .section-head {
   max-width: 720px;
   margin-bottom: clamp(24px, 3vw, 36px);

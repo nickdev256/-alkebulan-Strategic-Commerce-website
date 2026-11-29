@@ -14,6 +14,21 @@ export default function PartnerShowcase({ id, eyebrow, title, intro, categories 
   return (
     <section className="section partner-showcase" aria-labelledby={id}>
       <div className="partner-showcase-glow" aria-hidden="true" />
+      {/* Decorative moving circles behind the cards (animated in Motion.jsx) */}
+      <div className="showcase-circles" aria-hidden="true">
+        <span className="showcase-orb showcase-orb--gold-a" />
+        <span className="showcase-orb showcase-orb--blue" />
+        <span className="showcase-orb showcase-orb--gold-b" />
+        <span className="showcase-ring showcase-ring--a" />
+        <span className="showcase-ring showcase-ring--b" />
+        <span className="showcase-ring showcase-ring--dashed" />
+        <span className="showcase-spark showcase-spark--1" />
+        <span className="showcase-spark showcase-spark--2" />
+        <span className="showcase-spark showcase-spark--3" />
+        <span className="showcase-spark showcase-spark--4" />
+        <span className="showcase-spark showcase-spark--5" />
+        <span className="showcase-spark showcase-spark--6" />
+      </div>
       <div className="container">
         <div className="section-head section-head--center">
           <p className="eyebrow">{eyebrow}</p>
