@@ -883,6 +883,13 @@
   box-shadow: 0 12px 22px -12px rgba(11, 26, 46, 0.8);
 }
 
+/* After a tap: the address has been copied */
+.team-card-email--live.is-copied {
+  border-color: var(--navy-900);
+  background: var(--navy-900);
+  color: var(--gold-light);
+}
+
 .team-card-email--soon {
   opacity: 0.4;
   cursor: default;

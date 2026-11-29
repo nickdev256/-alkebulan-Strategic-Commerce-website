@@ -454,15 +454,7 @@ function TeamCard({ person, onOpen }) {
         </button>
         {'email' in person &&
           (person.email ? (
-            <a
-              className="team-card-email team-card-email--live"
-              href={`mailto:${person.email}`}
-              title={person.email}
-              aria-label={`Email ${person.name} at ${person.email}`}
-            >
-              <Icon name="mail" size={18} />
-              <span>Email</span>
-            </a>
+            <EmailButton name={person.name} email={person.email} />
           ) : (
             <span className="team-card-email team-card-email--soon" title="Email address coming soon">
               <Icon name="mail" size={18} />
@@ -470,6 +462,55 @@ function TeamCard({ person, onOpen }) {
           ))}
       </span>
     </li>
+  );
+}
+
+// Opens the visitor's mail app and also copies the address, so a tap always
+// does something: devices with no mail app set up ignore mailto links.
+function EmailButton({ name, email }) {
+  const [copied, setCopied] = useState(false);
+
+  const showCopied = () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 3000);
+  };
+
+  // Older and locked-down browsers refuse the Clipboard API: copy through a
+  // hidden text field instead.
+  const copyFallback = () => {
+    const field = document.createElement('textarea');
+    field.value = email;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(field);
+    field.select();
+    const ok = document.execCommand('copy');
+    field.remove();
+    if (ok) showCopied();
+  };
+
+  const handleClick = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(email).then(showCopied, copyFallback);
+    } else {
+      copyFallback();
+    }
+  };
+
+  return (
+    <a
+      className={`team-card-email team-card-email--live${copied ? ' is-copied' : ''}`}
+      href={`mailto:${email}`}
+      title={email}
+      aria-label={`Email ${name} at ${email}`}
+      onClick={handleClick}
+    >
+      <Icon name={copied ? 'check' : 'mail'} size={18} />
+      <span>{copied ? 'Address copied' : 'Email'}</span>
+      <span className="visually-hidden" role="status">
+        {copied ? `${email} copied to clipboard` : ''}
+      </span>
+    </a>
   );
 }
 
