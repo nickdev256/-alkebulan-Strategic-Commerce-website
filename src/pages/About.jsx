@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import PageHero from '../components/PageHero.jsx';
@@ -6,7 +7,7 @@ import PhotoBreak from '../components/PhotoBreak.jsx';
 import Icon from '../components/Icon.jsx';
 import { BrandSocialIcon } from '../components/SocialIcon.jsx';
 import OrgChart, { ProfileDialog } from '../components/OrgChart.jsx';
-import { ceo, advisors, cfLeads, techLeads } from '../team.js';
+import { usePublishedTeam } from '../hooks/usePublishedTeam.js';
 import { subPages } from '../navigation.js';
 import { advantages, partnerOrgs } from '../content.js';
 import PartnerShowcase from '../components/PartnerShowcase.jsx';
@@ -80,6 +81,9 @@ const approach = [
 ];
 
 function CompanySnapshot() {
+  // Load team profiles from published Supabase records.
+  const { ceo, advisors, cfLeads, techLeads } = usePublishedTeam();
+
   return (
     <>
       <section className="section section--white">
@@ -144,9 +148,18 @@ function CompanySnapshot() {
       <section className="section section--white team-teaser">
         <div className="container team-teaser-inner">
           <div className="team-teaser-faces" aria-hidden="true">
-            {[ceo, ...advisors, ...cfLeads, ...techLeads].map((person) => (
-              <img key={person.name} src={person.photo} alt="" width="800" height="800" loading="lazy" />
-            ))}
+            {[ceo, ...advisors, ...cfLeads, ...techLeads]
+              .filter(Boolean)
+              .map((person) => (
+                <img
+                  key={person.id || person.name}
+                  src={person.photo}
+                  alt=""
+                  width="800"
+                  height="800"
+                  loading="lazy"
+                />
+              ))}
           </div>
           <div>
             <h2>Meet the people behind Alkebulan Global</h2>
@@ -517,6 +530,10 @@ function EmailButton({ name, email }) {
 function OurTeam() {
   const [profile, setProfile] = useState(null);
 
+  // Load the published team records from Supabase.
+  // The hook keeps the existing team data as a fallback during migration.
+  const { ceo, advisors, cfLeads, techLeads } = usePublishedTeam();
+
   return (
     <>
       <section className="section">
@@ -546,7 +563,7 @@ function OurTeam() {
               resources, markets, and commercial opportunity.
             </p>
             <ul className="leader-social" aria-label={`${ceo.name} on social media`}>
-              {ceo.social.map((item) => (
+              {(ceo.social || []).map((item) => (
                 <li key={item.name}>
                   {item.url ? (
                     <a
@@ -569,7 +586,6 @@ function OurTeam() {
         </div>
       </section>
 
-
       <section className="section section--white">
         <div className="container">
           <div className="section-head">
@@ -581,21 +597,21 @@ function OurTeam() {
           <h3 className="team-group-title">Advisory &amp; Executive Team</h3>
           <ul className="team-grid">
             {advisors.map((person) => (
-              <TeamCard key={person.name} person={person} onOpen={setProfile} />
+              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
             ))}
           </ul>
 
           <h3 className="team-group-title">Technology Partner: Eth-Tech Solutions</h3>
           <ul className="team-grid">
             {techLeads.map((person) => (
-              <TeamCard key={person.name} person={person} onOpen={setProfile} />
+              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
             ))}
           </ul>
 
           <h3 className="team-group-title">Nonprofit Partner: Continental Founders</h3>
           <ul className="team-grid">
             {cfLeads.map((person) => (
-              <TeamCard key={person.name} person={person} onOpen={setProfile} />
+              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
             ))}
           </ul>
         </div>

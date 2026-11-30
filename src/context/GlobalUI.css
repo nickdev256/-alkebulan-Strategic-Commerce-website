@@ -1,0 +1,310 @@
+
+/* ==========================================
+   ALKEBULAN GLOBAL UI SYSTEM
+   Shared by the public website and CMS
+========================================== */
+
+.ag-global-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(9, 14, 25, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: ag-global-fade-in 180ms ease-out;
+}
+
+.ag-global-dialog {
+  position: relative;
+  width: min(100%, 440px);
+  padding: 32px;
+  border: 1px solid rgba(218, 181, 111, 0.22);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #172033;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25);
+  animation: ag-global-dialog-in 220ms ease-out;
+}
+
+.ag-global-dialog-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #667085;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.ag-global-dialog-close:hover {
+  background: #e8eaee;
+  color: #172033;
+}
+
+.ag-global-dialog-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  margin-bottom: 21px;
+  border-radius: 50%;
+  background: #f5efe3;
+  color: #a67c36;
+}
+
+.ag-global-dialog--danger .ag-global-dialog-icon {
+  background: #fff0f0;
+  color: #c83f45;
+}
+
+.ag-global-dialog--success .ag-global-dialog-icon {
+  background: #eaf7ef;
+  color: #218653;
+}
+
+.ag-global-dialog--info .ag-global-dialog-icon {
+  background: #edf4ff;
+  color: #3478c9;
+}
+
+.ag-global-dialog-content h2 {
+  margin: 0 38px 10px 0;
+  color: #182235;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ag-global-dialog-content p {
+  margin: 0;
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.ag-global-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 29px;
+}
+
+.ag-global-button {
+  min-height: 43px;
+  padding: 0 19px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ag-global-button:hover {
+  transform: translateY(-1px);
+}
+
+.ag-global-button:focus-visible,
+.ag-global-dialog-close:focus-visible,
+.ag-global-toast button:focus-visible {
+  outline: 3px solid rgba(197, 157, 83, 0.45);
+  outline-offset: 3px;
+}
+
+.ag-global-button--secondary {
+  border-color: #dfe3e8;
+  background: #ffffff;
+  color: #344054;
+}
+
+.ag-global-button--secondary:hover {
+  background: #f7f8fa;
+}
+
+.ag-global-button--primary {
+  background: #b58a45;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(181, 138, 69, 0.2);
+}
+
+.ag-global-button--primary:hover {
+  background: #9e7435;
+}
+
+.ag-global-button--danger {
+  background: #c83f45;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(200, 63, 69, 0.18);
+}
+
+.ag-global-button--danger:hover {
+  background: #ad3037;
+}
+
+/* ==========================================
+   GLOBAL TOAST NOTIFICATIONS
+========================================== */
+
+.ag-global-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 15px 16px;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #218653;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #243047;
+  box-shadow: 0 14px 42px rgba(16, 24, 40, 0.16);
+  animation: ag-global-toast-in 220ms ease-out;
+}
+
+.ag-global-toast--success > svg {
+  color: #218653;
+  flex-shrink: 0;
+}
+
+.ag-global-toast--error {
+  border-left-color: #c83f45;
+}
+
+.ag-global-toast--error > svg {
+  color: #c83f45;
+  flex-shrink: 0;
+}
+
+.ag-global-toast--warning {
+  border-left-color: #b58a45;
+}
+
+.ag-global-toast--warning > svg {
+  color: #b58a45;
+  flex-shrink: 0;
+}
+
+.ag-global-toast--info {
+  border-left-color: #3478c9;
+}
+
+.ag-global-toast--info > svg {
+  color: #3478c9;
+  flex-shrink: 0;
+}
+
+.ag-global-toast span {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ag-global-toast button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #667085;
+  cursor: pointer;
+}
+
+.ag-global-toast button:hover {
+  background: #f2f4f7;
+}
+
+/* ==========================================
+   ANIMATIONS
+========================================== */
+
+@keyframes ag-global-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ag-global-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ag-global-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 520px) {
+  .ag-global-overlay {
+    padding: 16px;
+  }
+
+  .ag-global-dialog {
+    padding: 26px 22px 22px;
+    border-radius: 16px;
+  }
+
+  .ag-global-dialog-content h2 {
+    font-size: 19px;
+  }
+
+  .ag-global-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .ag-global-button {
+    width: 100%;
+  }
+
+  .ag-global-toast {
+    top: 12px;
+    right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-global-overlay,
+  .ag-global-dialog,
+  .ag-global-toast {
+    animation: none;
+  }
+
+  .ag-global-button {
+    transition: none;
+  }
+}

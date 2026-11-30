@@ -1,3 +1,5 @@
+
+
 import { useCallback, useEffect, useState } from 'react';
 
 import { useNavigate } from 'react-router-dom';
@@ -52,14 +54,6 @@ import {
 
   Newspaper,
 
-  Sunrise,
-
-  Sun,
-
-  Sunset,
-
-  MoonStar,
-
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
@@ -67,6 +61,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
 import Newsletter from '../components/Newsletter.jsx';
+
+import TeamManagement from '../components/TeamManagement.jsx';
 
 import './AdminDashboard.css';
 
@@ -224,63 +220,17 @@ const formatDate = (date) => {
 
 };
 
-// Greeting for the administrator's own local time of day.
-//   05:00 - 11:59  Good morning
-//   12:00 - 16:59  Good afternoon
-//   17:00 - 20:59  Good evening
-//   21:00 - 04:59  Working late
-const getGreeting = (date) => {
+const getGreeting = () => {
 
-  const hour = date.getHours();
+  const hour = new Date().getHours();
 
-  if (hour >= 5 && hour < 12) {
-    return {
-      text: 'Good morning',
-      icon: Sunrise,
-      message:
-        'A fresh start. Update your content, review messages and keep your website moving today.',
-    };
-  }
+  if (hour < 12) return 'Good morning';
 
-  if (hour >= 12 && hour < 17) {
-    return {
-      text: 'Good afternoon',
-      icon: Sun,
-      message:
-        'Here is the latest across your website. Manage content, campaigns and enquiries from one place.',
-    };
-  }
+  if (hour < 18) return 'Good afternoon';
 
-  if (hour >= 17 && hour < 21) {
-    return {
-      text: 'Good evening',
-      icon: Sunset,
-      message:
-        'Welcome back.',
-    };
-  }
-
-  return {
-    text: 'Working late',
-    icon: MoonStar,
-    message:
-      'The night is quiet, but your website is still live. Review messages and manage content before tomorrow.',
-  };
+  return 'Good evening';
 
 };
-
-const formatClockDate = (date) =>
-  date.toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-
-const formatClockTime = (date) =>
-  date.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 // ==========================================
 
@@ -371,48 +321,15 @@ export default function AdminDashboard() {
     };
   }, []);
 
-  // Live clock: re-renders on every new minute so the greeting switches
-  // (e.g. morning -> afternoon) without reloading the page.
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    let timer;
-
-    const msUntilNextMinute = () => 60000 - (Date.now() % 60000) + 50;
-
-    const tick = () => {
-      setNow(new Date());
-      timer = setTimeout(tick, msUntilNextMinute());
-    };
-
-    // Browsers slow down timers in background tabs; catch up on return.
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        clearTimeout(timer);
-        tick();
-      }
-    };
-
-    timer = setTimeout(tick, msUntilNextMinute());
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, []);
-
-  const greeting = getGreeting(now);
-  const GreetingIcon = greeting.icon;
-
   const fullName =
 
-    (admin?.full_name || user?.user_metadata?.full_name || '').trim() ||
+    admin?.full_name ||
+
+    user?.user_metadata?.full_name ||
 
     'Administrator';
 
-  // "Jane Doe" -> "Jane"; extra spaces are ignored.
-  const firstName = fullName.split(/\s+/)[0];
+  const firstName = fullName.split(' ')[0];
 
   // AuthContext only exposes approved administrators.
   const roleLabel = isOwner
@@ -637,6 +554,7 @@ export default function AdminDashboard() {
     }
 
   }, [isOwner]);
+
   // ==========================================
 
   // APPROVE OR REJECT REGISTRATION
@@ -1110,6 +1028,7 @@ export default function AdminDashboard() {
     (item) => !item.ownerOnly || isOwner
 
   );
+
   return (
 
     <div className="ag-dashboard">
@@ -1472,39 +1391,25 @@ export default function AdminDashboard() {
 
             <div className="ag-dashboard-welcome-text">
 
-              <div className="ag-dashboard-welcome-meta">
+              <span className="ag-dashboard-eyebrow">
 
-                <span className="ag-dashboard-eyebrow">
+                ALKEBULAN GLOBAL CMS
 
-                  ALKEBULAN GLOBAL CMS
-
-                </span>
-
-                <span className="ag-dashboard-clock">
-
-                  <GreetingIcon size={14} aria-hidden="true" />
-
-                  <time dateTime={now.toISOString()}>
-
-                    {formatClockDate(now)}
-
-                    <i aria-hidden="true">·</i>
-
-                    {formatClockTime(now)}
-
-                  </time>
-
-                </span>
-
-              </div>
+              </span>
 
               <h2>
 
-                {greeting.text}, {firstName}.
+                {getGreeting()}, {firstName}.
 
               </h2>
 
-              <p>{greeting.message}</p>
+              <p>
+
+                Manage your website, update your content and oversee
+
+                your digital presence from one place.
+
+              </p>
 
               <div className="ag-dashboard-welcome-actions">
 
@@ -1646,6 +1551,19 @@ export default function AdminDashboard() {
 
             renderUserApprovals()
 
+           ) : activeSection === 'Team Members' ? (
+            sessionLoading ? (
+              <div className="ag-dashboard-panel">
+                <p>Loading administrator session...</p>
+              </div>
+            ) : accessToken ? (
+              <TeamManagement accessToken={accessToken} />
+            ) : (
+              <div className="ag-dashboard-panel">
+                <h3>Administrator session unavailable</h3>
+                <p>Your session could not be retrieved. Please sign out and sign in again before managing team members.</p>
+              </div>
+            )
            ) : activeSection === 'Newsletter' ? (
             sessionLoading ? (
               <div className="ag-dashboard-panel">

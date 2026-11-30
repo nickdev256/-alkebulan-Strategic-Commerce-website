@@ -1,3 +1,4 @@
+
 import { lazy, Suspense, useEffect } from 'react';
 
 import {
@@ -27,6 +28,9 @@ import Portfolio from './pages/Portfolio.jsx';
 import CSR from './pages/CSR.jsx';
 import Contact from './pages/Contact.jsx';
 import Privacy from './pages/Privacy.jsx';
+
+// Global UI provider
+import { GlobalUIProvider } from './context/GlobalUIContext.jsx';
 
 // CMS: loaded only when an /admin page is opened, so public visitors never
 // download the admin code (see src/admin/AdminApp.jsx).
@@ -464,7 +468,15 @@ function AppContent() {
             <Route
               path="/admin/*"
               element={
-                <Suspense fallback={<div className="admin-loading" role="status" aria-label="Loading" />}>
+                <Suspense
+                  fallback={
+                    <div
+                      className="admin-loading"
+                      role="status"
+                      aria-label="Loading"
+                    />
+                  }
+                >
                   <AdminApp />
                 </Suspense>
               }
@@ -490,5 +502,9 @@ function AppContent() {
 // ==========================================
 
 export default function App() {
-  return <AppContent />;
+  return (
+    <GlobalUIProvider>
+      <AppContent />
+    </GlobalUIProvider>
+  );
 }

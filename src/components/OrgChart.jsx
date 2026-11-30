@@ -1,8 +1,11 @@
+
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { ceo, advisors, cfLeads, techLeads } from '../team.js';
+import { usePublishedTeam } from '../hooks/usePublishedTeam.js';
 import { offices } from '../content.js';
 import './OrgChart.css';
+
+/* ---------- Organization chart configuration ---------- */
 
 const organizations = [
   {
@@ -12,7 +15,6 @@ const organizations = [
     logoSize: [860, 290],
     logoAlt: 'Eth-Tech Solutions: Building the future with technology',
     text: 'Technology solutions, digital infrastructure, and innovation services supporting business, education, and development initiatives across global markets.',
-    leads: techLeads,
     listTitle: 'Key Services',
     list: [
       'Software & Web Development',
@@ -57,10 +59,9 @@ const organizations = [
   {
     key: 'continental-founders',
     name: 'Continental Founders™',
-    logo: '/images/team/continental-founders-logo.jpg', 
+    logo: '/images/team/continental-founders-logo.jpg',
     logoSize: [580, 470],
     logoAlt: 'Continental Founders: Connecting talent, building across continents',
-    leads: cfLeads,
     text: 'A nonprofit organization advancing entrepreneurship, leadership development, research, and economic empowerment across Africa and the global diaspora.',
     listTitle: 'Key Programs',
     list: [
@@ -89,6 +90,33 @@ const sharedSupport = [
   { icon: 'handshake', title: 'Stakeholder Engagement' },
   { icon: 'file', title: 'Project Implementation' },
 ];
+
+/* ---------- Helpers ---------- */
+
+function normalize(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function findDatabaseOrganization(org, databaseOrganizations) {
+  const chartKey = normalize(org.key);
+  const chartName = normalize(org.name);
+
+  return databaseOrganizations.find((databaseOrg) => {
+    const databaseSlug = normalize(databaseOrg.slug);
+    const databaseName = normalize(databaseOrg.name);
+
+    return (
+      databaseSlug === chartKey ||
+      databaseName === chartName ||
+      databaseSlug.includes(chartKey) ||
+      chartKey.includes(databaseSlug) ||
+      databaseName.includes(chartKey) ||
+      chartName.includes(databaseName)
+    );
+  });
+}
 
 /* Horizontal centre of column i in an n-column row (matches the CSS grid gap). */
 const col = (i, n) =>
@@ -121,8 +149,10 @@ const ProfileContext = createContext(() => {});
 // lines run together as one paragraph, and an empty line '' starts a new one.
 function bioParagraphs(bio) {
   if (!bio) return [];
+
   const paragraphs = [];
   let current = [];
+
   for (const line of [bio].flat()) {
     if (line.trim() === '') {
       if (current.length) paragraphs.push(current.join(' '));
@@ -131,9 +161,13 @@ function bioParagraphs(bio) {
       current.push(line.trim());
     }
   }
+
   if (current.length) paragraphs.push(current.join(' '));
+
   return paragraphs.map((text) => text.replace(/\s+/g, ' '));
 }
+
+/* ---------- Team member profile dialog ---------- */
 
 export function ProfileDialog({ person, onClose }) {
   const ref = useRef(null);
@@ -141,6 +175,7 @@ export function ProfileDialog({ person, onClose }) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+
     if (person && !dialog.open) dialog.showModal();
     if (!person && dialog.open) dialog.close();
   }, [person]);
@@ -161,16 +196,27 @@ export function ProfileDialog({ person, onClose }) {
           <button type="button" className="org-dialog-close" aria-label="Close profile" onClick={onClose}>
             <Icon name="close" size={20} />
           </button>
+
           <img src={person.photo} alt={person.name} width="800" height="800" />
+
           <div className="org-dialog-text">
             {person.org && <p className="eyebrow">{person.org}</p>}
+
             <h3 id="org-dialog-name">{person.name}</h3>
+
             <p className="org-dialog-role">{person.role}</p>
-            {bioParagraphs(person.bio).map((paragraph) => (
-              <p key={paragraph} className="org-dialog-bio">{paragraph}</p>
+
+            {bioParagraphs(person.bio).map((paragraph, index) => (
+              <p key={`${person.id || person.name}-bio-${index}`} className="org-dialog-bio">
+                {paragraph}
+              </p>
             ))}
-            {person.remitTitle && <p className="org-dialog-remit-title">{person.remitTitle}</p>}
-            {person.remit && (
+
+            {person.remitTitle && (
+              <p className="org-dialog-remit-title">{person.remitTitle}</p>
+            )}
+
+            {person.remit && person.remit.length > 0 && (
               <ul>
                 {person.remit.map((item) => (
                   <li key={item}>{item}</li>
@@ -184,8 +230,11 @@ export function ProfileDialog({ person, onClose }) {
   );
 }
 
+/* ---------- Individual person in the chart ---------- */
+
 function Person({ person, size = 'md' }) {
   const openProfile = useContext(ProfileContext);
+
   return (
     <article className={`org-person org-person--${size}`}>
       <button
@@ -194,11 +243,14 @@ function Person({ person, size = 'md' }) {
         aria-label={`View profile: ${person.name}`}
         onClick={() => openProfile(person)}
       />
+
       <div className="org-person-text">
         <h3>{person.name}</h3>
+
         <p className="org-role">{person.role}</p>
+
         <ul className="org-remit">
-          {person.remit.map((item) => (
+          {(person.remit || []).map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
@@ -207,13 +259,22 @@ function Person({ person, size = 'md' }) {
   );
 }
 
+/* ---------- Organization unit ---------- */
+
 function Organization({ org, last }) {
   const openProfile = useContext(ProfileContext);
+
   return (
     <article className={`org-unit${org.featured ? ' org-unit--featured' : ''}`}>
       <header className="org-unit-head">
         {org.logo ? (
-          <img src={org.logo} alt={org.logoAlt} width={org.logoSize[0]} height={org.logoSize[1]} loading="lazy" />
+          <img
+            src={org.logo}
+            alt={org.logoAlt}
+            width={org.logoSize[0]}
+            height={org.logoSize[1]}
+            loading="lazy"
+          />
         ) : (
           <div className="org-unit-brand">
             <img src="/images/alkebulan-emblem.jpg" alt="" width="480" height="480" loading="lazy" />
@@ -224,21 +285,31 @@ function Organization({ org, last }) {
           </div>
         )}
 
-        {org.leads && (
+        {org.leads && org.leads.length > 0 && (
           <div className="org-leads-wrap">
             <h4 className="org-leads-title">Leadership</h4>
+
             <ul className="org-leads">
               {org.leads.map((lead) => (
-                <li key={lead.name}>
+                <li key={lead.id || lead.name}>
                   <button
                     type="button"
                     className="org-open"
                     aria-label={`View profile: ${lead.name}`}
                     onClick={() => openProfile(lead)}
                   />
+
                   {org.leadPhotos && (
-                    <img src={lead.photo} alt={lead.name} width="800" height="800" loading="lazy" decoding="async" />
+                    <img
+                      src={lead.photo}
+                      alt={lead.name}
+                      width="800"
+                      height="800"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   )}
+
                   <strong>{lead.name}</strong>
                   <span>{lead.role}</span>
                 </li>
@@ -251,16 +322,18 @@ function Organization({ org, last }) {
       <p className="org-unit-text">{org.text}</p>
 
       <div className="org-block org-block--grow">
-          <h4 className="org-block-title">{org.listTitle}</h4>
-          <ul className="org-tags">
-            {org.list.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <h4 className="org-block-title">{org.listTitle}</h4>
+
+        <ul className="org-tags">
+          {org.list.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </div>
 
       <div className="org-block org-block--roles">
         <h4 className="org-block-title org-block-title--gold">Key Roles &amp; Functions</h4>
+
         <ul className="org-roles">
           {org.roles.map((item) => (
             <li key={item}>{item}</li>
@@ -273,102 +346,178 @@ function Organization({ org, last }) {
   );
 }
 
+/* ---------- Main organizational chart ---------- */
+
 export default function OrgChart() {
   const [profile, setProfile] = useState(null);
-  const units = organizations.length;
-  const unitCols = organizations.map((_, i) => col(i, units));
-  const advisorCols = advisors.map((_, i) => col(i, advisors.length));
+
+  // Retrieve published team members and organizations from Supabase.
+  const {
+    ceo,
+    advisors,
+    cfLeads,
+    techLeads,
+    organizations: databaseOrganizations,
+  } = usePublishedTeam();
+
+  // Connect database leadership and organization logos to the existing chart.
+  // Static descriptions, services, functions and layout are preserved.
+  const chartOrganizations = organizations.map((org) => {
+    const databaseOrganization = findDatabaseOrganization(
+      org,
+      databaseOrganizations
+    );
+
+    let leads = [];
+
+    if (org.key === 'eth-tech') {
+      leads = techLeads;
+    }
+
+    if (org.key === 'continental-founders') {
+      leads = cfLeads;
+    }
+
+    return {
+      ...org,
+      leads,
+      logo: databaseOrganization?.logo_url || org.logo,
+    };
+  });
+
+  const units = chartOrganizations.length;
+
+  const unitCols = chartOrganizations.map((_, i) =>
+    col(i, units)
+  );
+
+  const advisorCols = advisors.map((_, i) =>
+    col(i, advisors.length)
+  );
 
   return (
     <ProfileContext.Provider value={setProfile}>
-    <section className="section org-chart-section" aria-labelledby="org-chart-title">
-      <div className="container">
-        <div className="section-head section-head--center">
-          <p className="eyebrow">Organizational Chart</p>
-          <h2 id="org-chart-title">Global Strategic Partnerships &amp; Technology Coordination</h2>
-          <p>
-            Continental Founders, Alkebulan Global LLC, and Eth-Tech Solutions
-            work as one coordinated ecosystem under a single executive
-            leadership. Select anyone in the chart to view their profile.
-          </p>
-          <ul className="org-values" aria-label="Our values">
-            <li>People</li>
-            <li>Partnerships</li>
-            <li>Technology</li>
-            <li>Prosperity</li>
-          </ul>
-        </div>
+      <section className="section org-chart-section" aria-labelledby="org-chart-title">
+        <div className="container">
+          <div className="section-head section-head--center">
+            <p className="eyebrow">Organizational Chart</p>
 
-        <div className="org-chart">
-          <div className="org-tier org-tier--ceo">
-            <Person person={ceo} size="lg" />
+            <h2 id="org-chart-title">
+              Global Strategic Partnerships &amp; Technology Coordination
+            </h2>
+
+            <p>
+              Continental Founders, Alkebulan Global LLC, and Eth-Tech Solutions
+              work as one coordinated ecosystem under a single executive
+              leadership. Select anyone in the chart to view their profile.
+            </p>
+
+            <ul className="org-values" aria-label="Our values">
+              <li>People</li>
+              <li>Partnerships</li>
+              <li>Technology</li>
+              <li>Prosperity</li>
+            </ul>
           </div>
 
-          <Connector variant="advisors" from={['50%']} to={advisorCols} barStart={advisorCols[0]} />
+          <div className="org-chart">
+            <div className="org-tier org-tier--ceo">
+              <Person person={ceo} size="lg" />
+            </div>
 
-          <div className="org-tier org-tier--advisors">
-            <span className="org-trunk" aria-hidden="true" />
-            {advisors.map((person) => (
-              <Person key={person.name} person={person} />
-            ))}
+            <Connector
+              variant="advisors"
+              from={['50%']}
+              to={advisorCols}
+              barStart={advisorCols[0] || '50%'}
+            />
+
+            <div className="org-tier org-tier--advisors">
+              <span className="org-trunk" aria-hidden="true" />
+
+              {advisors.map((person) => (
+                <Person
+                  key={person.id || person.name}
+                  person={person}
+                />
+              ))}
+            </div>
+
+            <Connector
+              variant="units"
+              from={['50%', ...advisorCols]}
+              to={unitCols}
+              barStart={unitCols[0] || '50%'}
+            />
+
+            <div className="org-tier org-tier--units">
+              {chartOrganizations.map((org, i) => (
+                <Organization
+                  key={org.key}
+                  org={org}
+                  last={i === units - 1}
+                />
+              ))}
+            </div>
+
+            <Connector
+              variant="shared"
+              from={unitCols}
+              to={['50%']}
+              barStart={unitCols[0] || '50%'}
+              arrowUp
+            />
+
+            <div className="org-shared">
+              <h3>Shared Support &amp; Collaboration</h3>
+
+              <ul>
+                {sharedSupport.map((item) => (
+                  <li key={item.title}>
+                    <Icon name={item.icon} size={26} />
+                    {item.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
-          <Connector
-            variant="units"
-            from={['50%', ...advisorCols]}
-            to={unitCols}
-            barStart={unitCols[0]}
-          />
+          {/* Country partners: the countries where we have offices */}
+          <section className="country-partners" aria-labelledby="country-partners-title">
+            <div className="country-partners-head">
+              <p className="eyebrow">Country Partners</p>
+              <h3 id="country-partners-title">Where our partnerships are based</h3>
+            </div>
 
-          <div className="org-tier org-tier--units">
-            {organizations.map((org, i) => (
-              <Organization key={org.key} org={org} last={i === units - 1} />
-            ))}
-          </div>
+            <ul className="country-partners-list">
+              {offices.map((office) => (
+                <li key={office.code}>
+                  <img
+                    src={`https://flagcdn.com/${office.code}.svg`}
+                    alt={`Flag of ${office.country}`}
+                    width="96"
+                    height="64"
+                    loading="lazy"
+                  />
 
-          <Connector variant="shared" from={unitCols} to={['50%']} barStart={unitCols[0]} arrowUp />
+                  <span className="country-partners-name">
+                    {office.country}
+                  </span>
 
-          <div className="org-shared">
-            <h3>Shared Support &amp; Collaboration</h3>
-            <ul>
-              {sharedSupport.map((item) => (
-                <li key={item.title}>
-                  <Icon name={item.icon} size={26} />
-                  {item.title}
+                  <span className="country-partners-role">
+                    {office.code === 'us' ? 'Headquarters' : 'Satellite office'}
+                  </span>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         </div>
+      </section>
 
-        {/* Country partners: the countries where we have offices */}
-        <section className="country-partners" aria-labelledby="country-partners-title">
-          <div className="country-partners-head">
-            <p className="eyebrow">Country Partners</p>
-            <h3 id="country-partners-title">Where our partnerships are based</h3>
-          </div>
-          <ul className="country-partners-list">
-            {offices.map((office) => (
-              <li key={office.code}>
-                <img
-                  src={`https://flagcdn.com/${office.code}.svg`}
-                  alt={`Flag of ${office.country}`}
-                  width="96"
-                  height="64"
-                  loading="lazy"
-                />
-                <span className="country-partners-name">{office.country}</span>
-                <span className="country-partners-role">
-                  {office.code === 'us' ? 'Headquarters' : 'Satellite office'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </section>
-
-    <ProfileDialog person={profile} onClose={() => setProfile(null)} />
+      <ProfileDialog
+        person={profile}
+        onClose={() => setProfile(null)}
+      />
     </ProfileContext.Provider>
   );
 }
