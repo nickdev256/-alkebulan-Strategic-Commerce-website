@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import './AdminLogin.css';
 
 export default function AdminResetPassword() {
-  const { updatePassword } = useAuth();
   const navigate = useNavigate();
 
   const [password, setPassword] = useState('');
@@ -22,38 +20,81 @@ export default function AdminResetPassword() {
   useEffect(() => {
     let mounted = true;
 
-    const checkRecoverySession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-
+    // Listen for Supabase authentication and recovery events.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
 
-      if (error || !data.session) {
-        setValidSession(false);
-      } else {
-        setValidSession(true);
+      if (
+        event === 'PASSWORD_RECOVERY' ||
+        (session && event === 'SIGNED_IN')
+      ) {
+        setValidSession(Boolean(session));
+        setChecking(false);
       }
 
-      setChecking(false);
+      if (event === 'SIGNED_OUT') {
+        setValidSession(false);
+      }
+    });
+
+    // Check whether the recovery link established a session.
+    const checkSession = async () => {
+      try {
+        const { data, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (!mounted) return;
+
+        if (sessionError) {
+          setValidSession(false);
+          setError(sessionError.message);
+        } else {
+          setValidSession(Boolean(data?.session));
+        }
+      } catch (err) {
+        if (!mounted) return;
+
+        setValidSession(false);
+        setError(
+          err?.message || 'Unable to verify your recovery session.'
+        );
+      } finally {
+        if (mounted) {
+          setChecking(false);
+        }
+      }
     };
 
-    checkRecoverySession();
+    checkSession();
 
     return () => {
       mounted = false;
+      subscription.unsubscribe();
     };
   }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError('');
     setSuccess('');
 
-    if (password.length < 8) {
+    const newPassword =
+      typeof password === 'string' ? password : '';
+
+    const confirmation =
+      typeof confirmPassword === 'string'
+        ? confirmPassword
+        : '';
+
+    if (newPassword.length < 8) {
       setError('Your password must contain at least 8 characters.');
       return;
     }
 
-    if (password !== confirmPassword) {
+    if (newPassword !== confirmation) {
       setError('Your passwords do not match.');
       return;
     }
@@ -61,12 +102,39 @@ export default function AdminResetPassword() {
     try {
       setLoading(true);
 
-      await updatePassword(password);
+      // Confirm that the recovery session is still active.
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+
+      if (sessionError) {
+        throw sessionError;
+      }
+
+      if (!sessionData?.session) {
+        setValidSession(false);
+        throw new Error(
+          'Your password recovery session has expired. Please request a new reset link.'
+        );
+      }
+
+      // Update the administrator password.
+      const { error: updateError } =
+        await supabase.auth.updateUser({
+          password: newPassword,
+        });
+
+      if (updateError) {
+        throw updateError;
+      }
 
       setSuccess(
-        'Your password has been updated successfully. You can now sign in.'
+        'Your password has been updated successfully. Redirecting to login...'
       );
 
+      setPassword('');
+      setConfirmPassword('');
+
+      // End the recovery session after a successful update.
       await supabase.auth.signOut();
 
       setTimeout(() => {
@@ -75,7 +143,8 @@ export default function AdminResetPassword() {
 
     } catch (err) {
       setError(
-        err.message || 'Unable to update your password. Please try again.'
+        err?.message ||
+          'Unable to update your password. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -85,6 +154,7 @@ export default function AdminResetPassword() {
   return (
     <AuthLayout>
       <div className="ag-auth-container">
+
         <Link to="/admin/login" className="ag-auth-back">
           <ArrowLeft size={16} />
           Back to login
@@ -92,18 +162,25 @@ export default function AdminResetPassword() {
 
         <Link to="/" className="ag-auth-brand">
           <span className="ag-auth-brand-mark">AG</span>
+
           <span>
             <strong>ALKEBULAN GLOBAL</strong>
-            <small>STRATEGIC COMMERCE &amp; DEVELOPMENT</small>
+            <small>
+              STRATEGIC COMMERCE &amp; DEVELOPMENT
+            </small>
           </span>
         </Link>
 
         <section className="ag-auth-card">
+
           <div className="ag-auth-icon">
             <ShieldCheck size={25} />
           </div>
 
-          <p className="ag-auth-eyebrow">ACCOUNT RECOVERY</p>
+          <p className="ag-auth-eyebrow">
+            ACCOUNT RECOVERY
+          </p>
+
           <h2>Create New Password</h2>
 
           <p className="ag-auth-description">
@@ -111,11 +188,16 @@ export default function AdminResetPassword() {
           </p>
 
           {checking ? (
-            <p>Checking password recovery link...</p>
+            <div className="ag-auth-alert">
+              Checking password recovery link...
+            </div>
           ) : !validSession ? (
             <div className="ag-auth-alert ag-auth-alert--error">
-              Your password recovery link is invalid or has expired.
-              Please request a new reset link.
+              <p>
+                Your password recovery link is invalid or has expired.
+                Please request a new reset link.
+              </p>
+
               <p>
                 <Link to="/admin/forgot-password">
                   Request another reset link
@@ -137,34 +219,45 @@ export default function AdminResetPassword() {
               )}
 
               <form onSubmit={handleSubmit}>
+
                 <label className="ag-auth-field">
                   New Password
+
                   <div className="ag-auth-input-wrap">
                     <Lock size={17} />
+
                     <input
                       type="password"
                       placeholder="Enter new password"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) =>
+                        setPassword(e.target.value)
+                      }
                       minLength={8}
                       autoComplete="new-password"
                       required
+                      disabled={loading || Boolean(success)}
                     />
                   </div>
                 </label>
 
                 <label className="ag-auth-field">
                   Confirm New Password
+
                   <div className="ag-auth-input-wrap">
                     <Lock size={17} />
+
                     <input
                       type="password"
                       placeholder="Confirm new password"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      onChange={(e) =>
+                        setConfirmPassword(e.target.value)
+                      }
                       minLength={8}
                       autoComplete="new-password"
                       required
+                      disabled={loading || Boolean(success)}
                     />
                   </div>
                 </label>
@@ -174,22 +267,29 @@ export default function AdminResetPassword() {
                   className="ag-auth-submit"
                   disabled={loading || Boolean(success)}
                 >
-                  {loading ? 'Updating password...' : 'Update Password'}
+                  {loading
+                    ? 'Updating password...'
+                    : 'Update Password'}
                 </button>
+
               </form>
             </>
           )}
 
           <div className="ag-auth-security">
             <ShieldCheck size={16} />
-            <span>Secure administrator account recovery</span>
+            <span>
+              Secure administrator account recovery
+            </span>
           </div>
+
         </section>
 
         <p className="ag-auth-footer">
           © {new Date().getFullYear()} Alkebulan Global LLC.
           All rights reserved.
         </p>
+
       </div>
     </AuthLayout>
   );
