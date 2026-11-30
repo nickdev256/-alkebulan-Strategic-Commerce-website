@@ -11,9 +11,17 @@ import {
   uploadTeamImage,
 } from '../controllers/teamController.js';
 
+import {
+  requireAdmin,
+  requirePermission,
+} from '../middleware/requireAdmin.js';
+
 const router = express.Router();
 
-// Store images temporarily in memory before uploading to Supabase.
+// ==========================================
+// IMAGE UPLOAD CONFIGURATION
+// ==========================================
+
 const storage = multer.memoryStorage();
 
 const allowedMimeTypes = [
@@ -39,7 +47,7 @@ const imageUpload = multer({
   },
 });
 
-// Handle Multer errors without changing the global error handler.
+// Handle Multer errors.
 const handleImageUpload = (req, res, next) => {
   imageUpload.single('image')(req, res, (error) => {
     if (error instanceof multer.MulterError) {
@@ -67,15 +75,81 @@ const handleImageUpload = (req, res, next) => {
   });
 };
 
-// Upload team photographs and organization logos.
-// Register this before the /:id routes.
-router.post('/upload', handleImageUpload, uploadTeamImage);
+// ==========================================
+// OPTIONAL CMS AUTHENTICATION FOR READ ROUTES
+// ==========================================
 
-// Existing team management routes.
-router.get('/', getTeamMembers);
-router.get('/:id', getTeamMemberById);
-router.post('/', createTeamMember);
-router.put('/:id', updateTeamMember);
-router.delete('/:id', deleteTeamMember);
+// No token: public visitor.
+// Bearer token: authenticate and check team.view.
+// This allows the CMS to see drafts while the public
+// website only receives published profiles.
+
+const optionalTeamView = (req, res, next) => {
+  const authorization = req.headers.authorization;
+
+  if (!authorization) {
+    return next();
+  }
+
+  if (!authorization.startsWith('Bearer ')) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid authorization header.',
+    });
+  }
+
+  return requireAdmin(req, res, (error) => {
+    if (error) return next(error);
+
+    return requirePermission('team.view')(req, res, next);
+  });
+};
+
+// ==========================================
+// TEAM READ ROUTES
+// ==========================================
+
+// Public: published profiles only.
+// CMS with team.view: all profiles, including drafts.
+router.get('/', optionalTeamView, getTeamMembers);
+
+// Public: published profile only.
+// CMS with team.view: any profile, including drafts.
+router.get('/:id', optionalTeamView, getTeamMemberById);
+
+// ==========================================
+// PROTECTED TEAM MANAGEMENT ROUTES
+// ==========================================
+
+router.use(requireAdmin);
+
+// Upload profile photographs and organization logos.
+router.post(
+  '/upload',
+  requirePermission('team.manage'),
+  handleImageUpload,
+  uploadTeamImage
+);
+
+// Create team member.
+router.post(
+  '/',
+  requirePermission('team.manage'),
+  createTeamMember
+);
+
+// Update team member.
+router.put(
+  '/:id',
+  requirePermission('team.manage'),
+  updateTeamMember
+);
+
+// Delete team member.
+router.delete(
+  '/:id',
+  requirePermission('team.delete'),
+  deleteTeamMember
+);
 
 export default router;

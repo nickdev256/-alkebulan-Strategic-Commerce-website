@@ -14,62 +14,11 @@ const allowedImageTypes = {
   'image/webp': 'webp',
 };
 
-const allowedRoles = ['owner', 'admin', 'editor'];
-
-// ==========================================
-// VERIFY APPROVED CMS ADMINISTRATOR
-// ==========================================
-
-const verifyAdmin = async (req) => {
-  const authorization = req.headers.authorization;
-
-  if (!authorization?.startsWith('Bearer ')) {
-    return {
-      error: 'Authentication token is missing.',
-      status: 401,
-    };
-  }
-
-  const token = authorization.split(' ')[1];
-
-  const { data: authData, error: authError } =
-    await supabase.auth.getUser(token);
-
-  if (authError || !authData?.user) {
-    return {
-      error: 'Invalid or expired authentication token.',
-      status: 401,
-    };
-  }
-
-  const { data: admin, error: adminError } = await supabase
-    .from('admin_users')
-    .select('id, email, full_name, role, status')
-    .eq('id', authData.user.id)
-    .single();
-
-  if (adminError || !admin || admin.status !== 'approved') {
-    return {
-      error: 'You are not an approved CMS administrator.',
-      status: 403,
-    };
-  }
-
-  if (!allowedRoles.includes(admin.role)) {
-    return {
-      error: 'You do not have CMS access.',
-      status: 403,
-    };
-  }
-
-  return { admin };
-};
-
 // ==========================================
 // VALIDATE TEAM MEMBER DATA
 // ==========================================
 
-const getTeamMemberData = (body, isUpdate = false) => {
+const getTeamMemberData = (body = {}, isUpdate = false) => {
   const allowedFields = [
     'name',
     'slug',
@@ -95,7 +44,10 @@ const getTeamMemberData = (body, isUpdate = false) => {
     }
   }
 
-  if (!isUpdate && (!data.name || !data.slug || !data.role)) {
+  if (
+    !isUpdate &&
+    (!data.name || !data.slug || !data.role)
+  ) {
     return {
       error: 'Name, slug and role are required.',
     };
@@ -173,27 +125,28 @@ const getTeamMemberData = (body, isUpdate = false) => {
 
 export const getTeamMembers = async (req, res) => {
   try {
-    const auth = await verifyAdmin(req);
-
-    if (auth.error) {
-      return res.status(auth.status).json({
-        success: false,
-        error: auth.error,
-      });
-    }
-
-    const { data, error } = await supabase
+    let query = supabase
       .from('team_members')
       .select('*')
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
 
+    // CMS users with team.view can see drafts.
+    // Public visitors can only see published profiles.
+    if (!req.admin) {
+      query = query.eq('is_published', true);
+    }
+
+    const { data, error } = await query;
+
     if (error) throw error;
+
+    const teamMembers = Array.isArray(data) ? data : [];
 
     return res.status(200).json({
       success: true,
-      count: data.length,
-      teamMembers: data,
+      count: teamMembers.length,
+      teamMembers,
     });
   } catch (error) {
     console.error('Get team members error:', error);
@@ -212,26 +165,22 @@ export const getTeamMembers = async (req, res) => {
 
 export const getTeamMemberById = async (req, res) => {
   try {
-    const auth = await verifyAdmin(req);
-
-    if (auth.error) {
-      return res.status(auth.status).json({
-        success: false,
-        error: auth.error,
-      });
-    }
-
-    const { data, error } = await supabase
+    let query = supabase
       .from('team_members')
       .select('*')
-      .eq('id', req.params.id)
-      .single();
+      .eq('id', req.params.id);
 
-    if (error) {
+    // Public visitors cannot retrieve unpublished profiles.
+    if (!req.admin) {
+      query = query.eq('is_published', true);
+    }
+
+    const { data, error } = await query.single();
+
+    if (error || !data) {
       return res.status(404).json({
         success: false,
         error: 'Team member not found.',
-        details: error.message,
       });
     }
 
@@ -256,12 +205,12 @@ export const getTeamMemberById = async (req, res) => {
 
 export const createTeamMember = async (req, res) => {
   try {
-    const auth = await verifyAdmin(req);
+    const admin = req.admin;
 
-    if (auth.error) {
-      return res.status(auth.status).json({
+    if (!admin?.id) {
+      return res.status(401).json({
         success: false,
-        error: auth.error,
+        error: 'Administrator authentication is required.',
       });
     }
 
@@ -276,8 +225,8 @@ export const createTeamMember = async (req, res) => {
 
     const newMember = {
       ...validation.data,
-      created_by: auth.admin.id,
-      updated_by: auth.admin.id,
+      created_by: admin.id,
+      updated_by: admin.id,
     };
 
     const { data, error } = await supabase
@@ -311,12 +260,12 @@ export const createTeamMember = async (req, res) => {
 
 export const updateTeamMember = async (req, res) => {
   try {
-    const auth = await verifyAdmin(req);
+    const admin = req.admin;
 
-    if (auth.error) {
-      return res.status(auth.status).json({
+    if (!admin?.id) {
+      return res.status(401).json({
         success: false,
-        error: auth.error,
+        error: 'Administrator authentication is required.',
       });
     }
 
@@ -338,7 +287,7 @@ export const updateTeamMember = async (req, res) => {
 
     const updates = {
       ...validation.data,
-      updated_by: auth.admin.id,
+      updated_by: admin.id,
       updated_at: new Date().toISOString(),
     };
 
@@ -349,14 +298,12 @@ export const updateTeamMember = async (req, res) => {
       .select()
       .single();
 
-    if (error) {
-      console.error('Supabase team update error:', error);
-
+    if (error || !data) {
       return res.status(404).json({
         success: false,
         error: 'Team member not found or could not be updated.',
-        details: error.message,
-        code: error.code || null,
+        details: error?.message,
+        code: error?.code || null,
       });
     }
 
@@ -382,22 +329,15 @@ export const updateTeamMember = async (req, res) => {
 
 export const deleteTeamMember = async (req, res) => {
   try {
-    const auth = await verifyAdmin(req);
-
-    if (auth.error) {
-      return res.status(auth.status).json({
+    if (!req.admin?.id) {
+      return res.status(401).json({
         success: false,
-        error: auth.error,
+        error: 'Administrator authentication is required.',
       });
     }
 
-    // Only Owner and Administrator can delete profiles.
-    if (!['owner', 'admin'].includes(auth.admin.role)) {
-      return res.status(403).json({
-        success: false,
-        error: 'Only the Owner or Administrator can delete team members.',
-      });
-    }
+    // The route middleware checks team.delete.
+    // The Super Admin automatically bypasses that permission check.
 
     const { data, error } = await supabase
       .from('team_members')
@@ -437,13 +377,12 @@ export const uploadTeamImage = async (req, res) => {
   let uploadedFilePath = null;
 
   try {
-    // Verify administrator before uploading anything.
-    const auth = await verifyAdmin(req);
+    const admin = req.admin;
 
-    if (auth.error) {
-      return res.status(auth.status).json({
+    if (!admin?.id) {
+      return res.status(401).json({
         success: false,
-        error: auth.error,
+        message: 'Administrator authentication is required.',
       });
     }
 
@@ -484,12 +423,14 @@ export const uploadTeamImage = async (req, res) => {
 
     // Confirm that the organization exists before uploading its logo.
     if (isOrganizationLogo) {
-      const { data: organization, error: organizationLookupError } =
-        await supabase
-          .from('partner_organizations')
-          .select('id')
-          .eq('id', organizationId)
-          .single();
+      const {
+        data: organization,
+        error: organizationLookupError,
+      } = await supabase
+        .from('partner_organizations')
+        .select('id')
+        .eq('id', organizationId)
+        .single();
 
       if (organizationLookupError || !organization) {
         return res.status(404).json({
@@ -534,17 +475,19 @@ export const uploadTeamImage = async (req, res) => {
 
     // Save organization logo URL in partner_organizations.
     if (isOrganizationLogo) {
-      const { data: organization, error: organizationUpdateError } =
-        await supabase
-          .from('partner_organizations')
-          .update({
-            logo_url: publicUrl,
-            updated_by: auth.admin.id,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', organizationId)
-          .select('id, name, logo_url')
-          .single();
+      const {
+        data: organization,
+        error: organizationUpdateError,
+      } = await supabase
+        .from('partner_organizations')
+        .update({
+          logo_url: publicUrl,
+          updated_by: admin.id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', organizationId)
+        .select('id, name, logo_url')
+        .single();
 
       if (organizationUpdateError || !organization) {
         console.error(
@@ -552,10 +495,14 @@ export const uploadTeamImage = async (req, res) => {
           organizationUpdateError
         );
 
-        // Remove the newly uploaded file if the database update fails.
-        await supabase.storage
+        // Remove uploaded file if the database update fails.
+        const { error: cleanupError } = await supabase.storage
           .from(TEAM_MEDIA_BUCKET)
           .remove([filePath]);
+
+        if (cleanupError) {
+          console.error('Uploaded logo cleanup error:', cleanupError);
+        }
 
         uploadedFilePath = null;
 
@@ -565,6 +512,8 @@ export const uploadTeamImage = async (req, res) => {
           details: organizationUpdateError?.message,
         });
       }
+
+      uploadedFilePath = null;
 
       return res.status(200).json({
         success: true,
@@ -576,8 +525,10 @@ export const uploadTeamImage = async (req, res) => {
       });
     }
 
-    // Team photographs are saved to the team_members table
+    // Profile photographs are saved to team_members
     // when the CMS submits the profile using photo_url.
+    uploadedFilePath = null;
+
     return res.status(200).json({
       success: true,
       message: 'Team photograph uploaded successfully.',

@@ -12,6 +12,7 @@ import {
   Save,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import './TeamManagement.css';
 
 const API_URL = (
@@ -44,6 +45,12 @@ const emptyTeamForm = {
 };
 
 function TeamManagement({ accessToken }) {
+  const { hasPermission, permissionsLoading } = useAuth();
+
+  const canViewTeam = hasPermission('team.view');
+  const canManageTeam = hasPermission('team.manage');
+  const canDeleteTeam = hasPermission('team.delete');
+
   const [members, setMembers] = useState([]);
   const [organizations, setOrganizations] = useState([]);
   const [organizationsLoading, setOrganizationsLoading] = useState(true);
@@ -102,14 +109,31 @@ function TeamManagement({ accessToken }) {
   }, []);
 
   useEffect(() => {
+    if (permissionsLoading) return;
+
+    if (!canManageTeam) {
+      setOrganizations([]);
+      setOrganizationsLoading(false);
+      return;
+    }
+
     loadOrganizations();
-  }, [loadOrganizations]);
+  }, [loadOrganizations, canManageTeam, permissionsLoading]);
 
   // ==========================================
   // LOAD TEAM MEMBERS
   // ==========================================
 
   const loadMembers = useCallback(async () => {
+    if (permissionsLoading) return;
+
+    if (!canViewTeam) {
+      setMembers([]);
+      setLoading(false);
+      setError('You do not have permission to view team members.');
+      return;
+    }
+
     if (!accessToken) {
       setError(
         'Your administrator session is unavailable. Please sign in again.'
@@ -151,7 +175,7 @@ function TeamManagement({ accessToken }) {
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, permissionsLoading, canViewTeam]);
 
   useEffect(() => {
     loadMembers();
@@ -207,6 +231,10 @@ function TeamManagement({ accessToken }) {
   // ==========================================
 
   const uploadImage = async (file, type, organizationId = null) => {
+    if (!canManageTeam) {
+      throw new Error('You do not have permission to upload team images.');
+    }
+
     if (!accessToken) {
       throw new Error(
         'Your administrator session has expired. Please sign in again.'
@@ -335,6 +363,8 @@ function TeamManagement({ accessToken }) {
   // ==========================================
 
   const startCreate = () => {
+    if (!canManageTeam) return;
+
     setEditingId(null);
     setForm({ ...emptyTeamForm });
     setNotice('');
@@ -347,6 +377,8 @@ function TeamManagement({ accessToken }) {
   // ==========================================
 
   const startEdit = (member) => {
+    if (!canManageTeam) return;
+
     setEditingId(member.id);
 
     setForm({
@@ -385,6 +417,11 @@ function TeamManagement({ accessToken }) {
 
   const saveMember = async (event) => {
     event.preventDefault();
+
+    if (!canManageTeam) {
+      setError('You do not have permission to add or edit team members.');
+      return;
+    }
 
     if (saving) return;
 
@@ -480,11 +517,18 @@ function TeamManagement({ accessToken }) {
 
   // Open the custom confirmation modal instead of window.confirm().
   const deleteMember = (member) => {
+    if (!canDeleteTeam) return;
     setDeleteConfirmation(member);
   };
 
   // Delete only after confirmation in the custom modal.
   const confirmDeleteMember = async () => {
+    if (!canDeleteTeam) {
+      setDeleteConfirmation(null);
+      setError('You do not have permission to delete team members.');
+      return;
+    }
+
     if (!deleteConfirmation || deleting) return;
 
     const member = deleteConfirmation;
@@ -577,6 +621,30 @@ function TeamManagement({ accessToken }) {
     (organization) => organization.id === form.organization_id
   );
 
+  // Wait until the authenticated administrator's permissions are loaded.
+  if (permissionsLoading) {
+    return (
+      <section className="ag-dashboard-section">
+        <div className="ag-dashboard-panel ag-approval-state">
+          <Loader2 size={25} className="ag-approval-spinning" />
+          <p>Checking team management permissions...</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (!canViewTeam) {
+    return (
+      <section className="ag-dashboard-section">
+        <div className="ag-dashboard-panel ag-approval-state" role="alert">
+          <AlertCircle size={30} />
+          <h3>Access restricted</h3>
+          <p>You do not have permission to view the team directory. Contact the CMS owner if you need access.</p>
+        </div>
+      </section>
+    );
+  }
+
   // ==========================================
   // RENDER
   // ==========================================
@@ -601,7 +669,7 @@ function TeamManagement({ accessToken }) {
             className="ag-dashboard-icon-button"
             onClick={() => {
               loadMembers();
-              loadOrganizations();
+              if (canManageTeam) loadOrganizations();
             }}
             disabled={loading || organizationsLoading}
             title="Refresh team members"
@@ -613,13 +681,15 @@ function TeamManagement({ accessToken }) {
             />
           </button>
 
-          <button
-            type="button"
-            className="ag-dashboard-welcome-primary"
-            onClick={startCreate}
-          >
-            + Add Team Member
-          </button>
+          {canManageTeam && (
+            <button
+              type="button"
+              className="ag-dashboard-welcome-primary"
+              onClick={startCreate}
+            >
+              + Add Team Member
+            </button>
+          )}
         </div>
       </div>
 
@@ -649,7 +719,7 @@ function TeamManagement({ accessToken }) {
 
       {/* CREATE / EDIT FORM */}
 
-      {formOpen && (
+      {formOpen && canManageTeam && (
         <div className="ag-team-modal-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget && !saving && !uploadingPhoto && !uploadingLogo) setFormOpen(false);
         }}>
@@ -1321,40 +1391,46 @@ function TeamManagement({ accessToken }) {
 
               {/* MEMBER ACTIONS */}
 
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <button
-                  type="button"
-                  style={actionStyle}
-                  onClick={() => startEdit(member)}
-                >
-                  Edit
-                </button>
-
-                <button
-                  type="button"
+              {(canManageTeam || canDeleteTeam) && (
+                <div
                   style={{
-                    ...actionStyle,
-                    color: '#b42318',
-                    borderColor: '#f0c8c5',
+                    display: 'flex',
+                    gap: '8px',
+                    flexWrap: 'wrap',
                   }}
-                  onClick={() => deleteMember(member)}
                 >
-                  Delete
-                </button>
-              </div>
+                  {canManageTeam && (
+                    <button
+                      type="button"
+                      style={actionStyle}
+                      onClick={() => startEdit(member)}
+                    >
+                      Edit
+                    </button>
+                  )}
+
+                  {canDeleteTeam && (
+                    <button
+                      type="button"
+                      style={{
+                        ...actionStyle,
+                        color: '#b42318',
+                        borderColor: '#f0c8c5',
+                      }}
+                      onClick={() => deleteMember(member)}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </div>
       )}
 
       {/* CUSTOM DELETE CONFIRMATION MODAL */}
-      {deleteConfirmation && (
+      {deleteConfirmation && canDeleteTeam && (
         <div
           className="ag-team-delete-backdrop"
           onMouseDown={(event) => {

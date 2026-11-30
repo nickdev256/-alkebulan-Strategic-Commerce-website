@@ -1,3 +1,4 @@
+
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 
@@ -20,7 +21,10 @@ import {
   uploadNewsletterImage,
 } from '../controllers/newsletterController.js';
 
-import { requireAdmin } from '../middleware/requireAdmin.js';
+import {
+  requireAdmin,
+  requirePermission,
+} from '../middleware/requireAdmin.js';
 
 const router = express.Router();
 
@@ -39,9 +43,6 @@ const subscribeLimiter = rateLimit({
   },
 });
 
-// Generous on purpose: Gmail/Yahoo one-click unsubscribes for many people
-// arrive from the same few mail-server IPs. Every request still needs a
-// valid signed token.
 const unsubscribeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
@@ -52,42 +53,128 @@ const unsubscribeLimiter = rateLimit({
 // ==========================================
 // PUBLIC NEWSLETTER ROUTES
 // ==========================================
-// JSON and urlencoded bodies are already parsed globally in server.js.
 
-// Subscribe (both paths accepted so older frontends keep working)
+// Subscribe.
 router.post('/subscribe', subscribeLimiter, subscribeToNewsletter);
 router.post('/', subscribeLimiter, subscribeToNewsletter);
 
-// Unsubscribe confirmation page and confirmation / one-click POST
+// Public unsubscribe.
 router.get('/unsubscribe', unsubscribeLimiter, showUnsubscribePage);
 router.post('/unsubscribe', unsubscribeLimiter, unsubscribeFromNewsletter);
 
 // ==========================================
-// ADMIN ROUTES (approved administrators only)
+// PROTECTED NEWSLETTER ADMIN ROUTES
 // ==========================================
 
+// All CMS newsletter routes require approved CMS access.
 router.use('/admin', requireAdmin);
 
-// Subscribers
-router.get('/admin/subscribers', getNewsletterSubscribers);
-router.post('/admin/subscribers/:id/unsubscribe', unsubscribeSubscriber);
-router.patch('/admin/subscribers/:id/unsubscribe', unsubscribeSubscriber);
+// ==========================================
+// SUBSCRIBERS
+// ==========================================
 
-// Campaigns
-router.get('/admin/campaigns', getNewsletterCampaigns);
-router.get('/admin/campaigns/:id', getNewsletterCampaign);
-router.post('/admin/campaigns', createNewsletterCampaign);
-// Must stay above the "/admin/campaigns/:id" routes.
-router.post('/admin/campaigns/preview', previewNewsletterCampaign);
+router.get(
+  '/admin/subscribers',
+  requirePermission('newsletter.view'),
+  getNewsletterSubscribers
+);
 
-// Images for campaigns (stored in Supabase Storage)
-router.post('/admin/uploads/images', uploadNewsletterImage);
-router.patch('/admin/campaigns/:id', updateNewsletterCampaign);
-router.put('/admin/campaigns/:id', updateNewsletterCampaign);
-router.post('/admin/campaigns/:id/publish', publishNewsletterCampaign);
-router.post('/admin/campaigns/:id/send', sendNewsletterCampaign);
-router.post('/admin/campaigns/:id/resume', resumeNewsletterCampaign);
-router.post('/admin/campaigns/:id/test', sendTestNewsletterCampaign);
-router.delete('/admin/campaigns/:id', deleteNewsletterCampaign);
+router.post(
+  '/admin/subscribers/:id/unsubscribe',
+  requirePermission('newsletter.manage'),
+  unsubscribeSubscriber
+);
+
+router.patch(
+  '/admin/subscribers/:id/unsubscribe',
+  requirePermission('newsletter.manage'),
+  unsubscribeSubscriber
+);
+
+// ==========================================
+// CAMPAIGNS - VIEW
+// ==========================================
+
+router.get(
+  '/admin/campaigns',
+  requirePermission('newsletter.view'),
+  getNewsletterCampaigns
+);
+
+router.get(
+  '/admin/campaigns/:id',
+  requirePermission('newsletter.view'),
+  getNewsletterCampaign
+);
+
+// ==========================================
+// CAMPAIGNS - CREATE AND EDIT
+// ==========================================
+
+router.post(
+  '/admin/campaigns',
+  requirePermission('newsletter.manage'),
+  createNewsletterCampaign
+);
+
+// Keep preview route before campaign ID routes.
+router.post(
+  '/admin/campaigns/preview',
+  requirePermission('newsletter.manage'),
+  previewNewsletterCampaign
+);
+
+// Upload campaign images.
+router.post(
+  '/admin/uploads/images',
+  requirePermission('newsletter.manage'),
+  uploadNewsletterImage
+);
+
+router.patch(
+  '/admin/campaigns/:id',
+  requirePermission('newsletter.manage'),
+  updateNewsletterCampaign
+);
+
+router.put(
+  '/admin/campaigns/:id',
+  requirePermission('newsletter.manage'),
+  updateNewsletterCampaign
+);
+
+router.delete(
+  '/admin/campaigns/:id',
+  requirePermission('newsletter.manage'),
+  deleteNewsletterCampaign
+);
+
+// ==========================================
+// CAMPAIGNS - PUBLISH AND SEND
+// ==========================================
+
+router.post(
+  '/admin/campaigns/:id/publish',
+  requirePermission('newsletter.send'),
+  publishNewsletterCampaign
+);
+
+router.post(
+  '/admin/campaigns/:id/send',
+  requirePermission('newsletter.send'),
+  sendNewsletterCampaign
+);
+
+router.post(
+  '/admin/campaigns/:id/resume',
+  requirePermission('newsletter.send'),
+  resumeNewsletterCampaign
+);
+
+router.post(
+  '/admin/campaigns/:id/test',
+  requirePermission('newsletter.send'),
+  sendTestNewsletterCampaign
+);
 
 export default router;

@@ -6,6 +6,30 @@ const REGISTRATION_REDIRECT =
 
 const ALLOWED_ROLES = ['admin', 'editor'];
 
+const ALLOWED_ADMIN_PERMISSIONS = new Set([
+  'dashboard.view',
+
+  'website.view',
+  'website.manage',
+
+  'services.view',
+  'services.manage',
+
+  'portfolio.view',
+  'portfolio.manage',
+
+  'team.view',
+  'team.manage',
+  'team.delete',
+
+  'messages.view',
+
+  'newsletter.view',
+  'newsletter.manage',
+
+  'settings.manage',
+]);
+
 // ==========================================
 // SHARED HELPERS
 // ==========================================
@@ -15,6 +39,10 @@ const sendError = (res, status, message) => {
     success: false,
     message,
   });
+};
+
+const isValidEmail = (email) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
 const getAuthenticatedUser = async (req) => {
@@ -42,11 +70,14 @@ const getAuthenticatedUser = async (req) => {
   return user;
 };
 
-// Only an approved owner can manage administrator accounts.
+// Verify that the authenticated user is the approved owner.
 const getOwner = async (req) => {
   const user = await getAuthenticatedUser(req);
 
-  const { data: administrator, error } = await supabase
+  const {
+    data: administrator,
+    error,
+  } = await supabase
     .from('admin_users')
     .select('id, email, full_name, role, status')
     .eq('id', user.id)
@@ -83,7 +114,7 @@ const handleControllerError = (res, error, context) => {
       return sendError(
         res,
         401,
-        'Your session is invalid or expired.'
+        'Your session is invalid or expired. Please sign in again.'
       );
 
     case 'OWNER_REQUIRED':
@@ -109,34 +140,323 @@ const handleControllerError = (res, error, context) => {
   }
 };
 
-const isValidEmail = (email) => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+// ==========================================
+// REGISTER / COMPLETE ADMINISTRATOR PROFILE
+// POST /api/admin/register
+// ==========================================
+
+// This endpoint verifies the Supabase access token.
+//
+// For an invited administrator:
+// - The administrator profile already exists.
+// - The invited user completes their name.
+// - The existing role and pending status are preserved.
+//
+// For a new self-registration:
+// - A new editor profile is created.
+// - The account remains pending owner approval.
+//
+// The browser cannot choose its own role or status.
+
+export const registerAdministratorProfile = async (req, res) => {
+  try {
+    const user = await getAuthenticatedUser(req);
+
+    if (!user.email_confirmed_at) {
+      return sendError(
+        res,
+        403,
+        'Please verify your email address before completing registration.'
+      );
+    }
+
+    const fullName = String(req.body?.full_name || '').trim();
+
+    if (!fullName || fullName.length < 2) {
+      return sendError(
+        res,
+        400,
+        'Please provide your full name.'
+      );
+    }
+
+    if (fullName.length > 150) {
+      return sendError(
+        res,
+        400,
+        'Your name is too long.'
+      );
+    }
+
+    const normalizedEmail = String(user.email || '')
+      .trim()
+      .toLowerCase();
+
+    if (!isValidEmail(normalizedEmail)) {
+      return sendError(
+        res,
+        400,
+        'A valid verified email address is required.'
+      );
+    }
+
+    // Check whether an administrator profile already exists.
+    const {
+      data: existingAdministrator,
+      error: lookupError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, email, full_name, role, status')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (lookupError) {
+      console.error(
+        'Registration lookup error:',
+        lookupError
+      );
+
+      return sendError(
+        res,
+        500,
+        'Unable to check your administrator registration.'
+      );
+    }
+
+    // ======================================
+    // INVITED ADMINISTRATOR
+    // ======================================
+
+    if (existingAdministrator) {
+      const existingEmail = String(
+        existingAdministrator.email || ''
+      ).trim().toLowerCase();
+
+      // Ensure the verified Supabase account matches
+      // the email on the administrator invitation.
+      if (existingEmail !== normalizedEmail) {
+        return sendError(
+          res,
+          403,
+          'Your verified email does not match the administrator invitation.'
+        );
+      }
+
+      if (
+        !['admin', 'editor'].includes(
+          existingAdministrator.role
+        )
+      ) {
+        return sendError(
+          res,
+          403,
+          'This account cannot complete administrator registration.'
+        );
+      }
+
+      if (
+        !['pending', 'approved'].includes(
+          existingAdministrator.status
+        )
+      ) {
+        return sendError(
+          res,
+          403,
+          'This administrator account is not eligible for registration.'
+        );
+      }
+
+      // Update only the full name.
+      // Never accept role or status from the browser.
+      const {
+        data: administrator,
+        error: updateError,
+      } = await supabase
+        .from('admin_users')
+        .update({
+          full_name: fullName,
+        })
+        .eq('id', user.id)
+        .select(
+          'id, email, full_name, role, status, created_at'
+        )
+        .single();
+
+      if (updateError) {
+        console.error(
+          'Invited administrator profile update error:',
+          updateError
+        );
+
+        return sendError(
+          res,
+          500,
+          'Unable to complete your administrator profile.'
+        );
+      }
+
+      return res.status(200).json({
+        success: true,
+        message:
+          administrator.status === 'approved'
+            ? 'Your administrator profile has been updated.'
+            : 'Your profile is complete. Your account is awaiting owner approval.',
+        administrator,
+      });
+    }
+
+    // ======================================
+    // NEW SELF-REGISTRATION
+    // ======================================
+
+    const {
+      data: administrator,
+      error: insertError,
+    } = await supabase
+      .from('admin_users')
+      .insert({
+        id: user.id,
+        email: normalizedEmail,
+        full_name: fullName,
+        role: 'editor',
+        status: 'pending',
+      })
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
+      .single();
+
+    if (insertError) {
+      console.error(
+        'Administrator registration insert error:',
+        insertError
+      );
+
+      if (insertError.code === '23505') {
+        return sendError(
+          res,
+          409,
+          'An administrator profile already exists for this account.'
+        );
+      }
+
+      return sendError(
+        res,
+        500,
+        'Unable to create your administrator profile.'
+      );
+    }
+
+    return res.status(201).json({
+      success: true,
+      message:
+        'Registration completed. Your account is awaiting owner approval.',
+      administrator,
+    });
+
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      'Administrator registration error'
+    );
+  }
+};
+
+// ==========================================
+// GET CURRENT ADMINISTRATOR PERMISSIONS
+// GET /api/admin/permissions/me
+// ==========================================
+
+export const getMyPermissions = async (req, res) => {
+  try {
+    const administrator = req.admin;
+
+    if (!administrator?.id) {
+      return sendError(
+        res,
+        401,
+        'Unable to identify the authenticated administrator.'
+      );
+    }
+
+    // Owner automatically has all permissions.
+    if (administrator.role === 'owner') {
+      return res.status(200).json({
+        success: true,
+        role: 'owner',
+        isOwner: true,
+        permissions: [],
+      });
+    }
+
+    const {
+      data: permissionRecords,
+      error,
+    } = await supabase
+      .from('admin_permissions')
+      .select('permission')
+      .eq('user_id', administrator.id);
+
+    if (error) {
+      console.error('Permission lookup failed:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to retrieve administrator permissions.'
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      role: administrator.role,
+      isOwner: false,
+      permissions: (permissionRecords || []).map(
+        (item) => item.permission
+      ),
+    });
+
+  } catch (error) {
+    console.error(
+      'Get administrator permissions error:',
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      'An unexpected error occurred while retrieving permissions.'
+    );
+  }
 };
 
 // ==========================================
 // INVITE ADMINISTRATOR
 // POST /api/admin/invitations
+//
+// REQUIRED:
+// email
+// role
+//
+// FULL NAME IS NOT REQUIRED AT INVITATION STAGE.
 // ==========================================
 
-// Retained for owner-issued invitations.
-// Normal self-registration now happens through Supabase OTP.
 export const inviteAdministrator = async (req, res) => {
   try {
     const { user: inviter } = await getOwner(req);
 
-    const { email, fullName, role } = req.body || {};
+    const { email, role } = req.body || {};
 
     const normalizedEmail = String(email || '')
       .trim()
       .toLowerCase();
 
-    const normalizedName = String(fullName || '').trim();
-
-    if (!normalizedEmail || !normalizedName || !role) {
+    if (!normalizedEmail || !role) {
       return sendError(
         res,
         400,
-        'Email, full name and administrator role are required.'
+        'Email address and administrator role are required.'
       );
     }
 
@@ -156,14 +476,24 @@ export const inviteAdministrator = async (req, res) => {
       );
     }
 
-    const { data: existingAdministrator, error: lookupError } =
-      await supabase
-        .from('admin_users')
-        .select('id, email, status')
-        .eq('email', normalizedEmail)
-        .maybeSingle();
+    // Check for an existing administrator profile.
+    const {
+      data: existingAdministrator,
+      error: lookupError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, email, status')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
 
-    if (lookupError) throw lookupError;
+    if (lookupError) {
+      console.error(
+        'Administrator lookup failed:',
+        lookupError
+      );
+
+      throw lookupError;
+    }
 
     if (existingAdministrator) {
       return sendError(
@@ -173,6 +503,8 @@ export const inviteAdministrator = async (req, res) => {
       );
     }
 
+    // Send Supabase invitation.
+    // Only email and role are required from the owner.
     const {
       data: invitationData,
       error: invitationError,
@@ -180,15 +512,18 @@ export const inviteAdministrator = async (req, res) => {
       normalizedEmail,
       {
         data: {
-          full_name: normalizedName,
           invited_by: inviter.id,
+          invited_role: role,
         },
         redirectTo: REGISTRATION_REDIRECT,
       }
     );
 
     if (invitationError) {
-      console.error('Supabase invitation error:', invitationError);
+      console.error(
+        'Supabase invitation error:',
+        invitationError
+      );
 
       return sendError(
         res,
@@ -204,22 +539,28 @@ export const inviteAdministrator = async (req, res) => {
       return sendError(
         res,
         500,
-        'The invitation was sent but the user record was not returned.'
+        'Supabase did not return the invited user account.'
       );
     }
 
-    const { data: administrator, error: insertError } =
-      await supabase
-        .from('admin_users')
-        .insert({
-          id: invitedUser.id,
-          email: normalizedEmail,
-          full_name: normalizedName,
-          role,
-          status: 'pending',
-        })
-        .select('id, email, full_name, role, status, created_at')
-        .single();
+    // Create the pending administrator profile.
+    // full_name is completed by the invited user later.
+    const {
+      data: administrator,
+      error: insertError,
+    } = await supabase
+      .from('admin_users')
+      .insert({
+        id: invitedUser.id,
+        email: normalizedEmail,
+        full_name: null,
+        role,
+        status: 'pending',
+      })
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
+      .single();
 
     if (insertError) {
       console.error(
@@ -227,17 +568,26 @@ export const inviteAdministrator = async (req, res) => {
         insertError
       );
 
-      const { error: cleanupError } =
-        await supabase.auth.admin.deleteUser(invitedUser.id);
+      // Clean up the Auth account if its profile
+      // could not be created.
+      const {
+        error: cleanupError,
+      } = await supabase.auth.admin.deleteUser(
+        invitedUser.id
+      );
 
       if (cleanupError) {
         console.error(
-          'Could not clean up invited Auth user:',
+          'Invited user cleanup failed:',
           cleanupError
         );
       }
 
-      throw insertError;
+      return sendError(
+        res,
+        500,
+        'The invitation could not be saved. Check the admin_users table and try again.'
+      );
     }
 
     return res.status(201).json({
@@ -245,6 +595,7 @@ export const inviteAdministrator = async (req, res) => {
       message: 'Administrator invitation sent successfully.',
       administrator,
     });
+
   } catch (error) {
     return handleControllerError(
       res,
@@ -263,9 +614,14 @@ export const getPendingAdministrators = async (req, res) => {
   try {
     await getOwner(req);
 
-    const { data: administrators, error } = await supabase
+    const {
+      data: administrators,
+      error,
+    } = await supabase
       .from('admin_users')
-      .select('id, email, full_name, role, status, created_at')
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
       .eq('status', 'pending')
       .order('created_at', { ascending: false });
 
@@ -276,6 +632,7 @@ export const getPendingAdministrators = async (req, res) => {
       administrators: administrators || [],
       count: administrators?.length || 0,
     });
+
   } catch (error) {
     return handleControllerError(
       res,
@@ -294,7 +651,10 @@ export const approveAdministrator = async (req, res) => {
   try {
     await getOwner(req);
 
-    const administratorId = String(req.params.id || '').trim();
+    const administratorId = String(
+      req.params.id || ''
+    ).trim();
+
     const { role } = req.body || {};
 
     if (!administratorId) {
@@ -313,12 +673,14 @@ export const approveAdministrator = async (req, res) => {
       );
     }
 
-    const { data: existingAdministrator, error: lookupError } =
-      await supabase
-        .from('admin_users')
-        .select('id, email, full_name, role, status')
-        .eq('id', administratorId)
-        .maybeSingle();
+    const {
+      data: existingAdministrator,
+      error: lookupError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, email, full_name, role, status')
+      .eq('id', administratorId)
+      .maybeSingle();
 
     if (lookupError) throw lookupError;
 
@@ -338,17 +700,21 @@ export const approveAdministrator = async (req, res) => {
       );
     }
 
-    const { data: administrator, error: updateError } =
-      await supabase
-        .from('admin_users')
-        .update({
-          role,
-          status: 'approved',
-        })
-        .eq('id', administratorId)
-        .eq('status', 'pending')
-        .select('id, email, full_name, role, status, created_at')
-        .maybeSingle();
+    const {
+      data: administrator,
+      error: updateError,
+    } = await supabase
+      .from('admin_users')
+      .update({
+        role,
+        status: 'approved',
+      })
+      .eq('id', administratorId)
+      .eq('status', 'pending')
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
@@ -365,6 +731,7 @@ export const approveAdministrator = async (req, res) => {
       message: 'Administrator approved successfully.',
       administrator,
     });
+
   } catch (error) {
     return handleControllerError(
       res,
@@ -379,14 +746,13 @@ export const approveAdministrator = async (req, res) => {
 // PATCH /api/admin/:id/reject
 // ==========================================
 
-// Keep the profile and Auth account.
-// Recording status as rejected allows the login system
-// to distinguish rejected applicants from unknown users.
 export const rejectAdministrator = async (req, res) => {
   try {
     await getOwner(req);
 
-    const administratorId = String(req.params.id || '').trim();
+    const administratorId = String(
+      req.params.id || ''
+    ).trim();
 
     if (!administratorId) {
       return sendError(
@@ -396,12 +762,14 @@ export const rejectAdministrator = async (req, res) => {
       );
     }
 
-    const { data: existingAdministrator, error: lookupError } =
-      await supabase
-        .from('admin_users')
-        .select('id, email, full_name, role, status')
-        .eq('id', administratorId)
-        .maybeSingle();
+    const {
+      data: existingAdministrator,
+      error: lookupError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, email, full_name, role, status')
+      .eq('id', administratorId)
+      .maybeSingle();
 
     if (lookupError) throw lookupError;
 
@@ -421,16 +789,20 @@ export const rejectAdministrator = async (req, res) => {
       );
     }
 
-    const { data: administrator, error: updateError } =
-      await supabase
-        .from('admin_users')
-        .update({
-          status: 'rejected',
-        })
-        .eq('id', administratorId)
-        .eq('status', 'pending')
-        .select('id, email, full_name, role, status, created_at')
-        .maybeSingle();
+    const {
+      data: administrator,
+      error: updateError,
+    } = await supabase
+      .from('admin_users')
+      .update({
+        status: 'rejected',
+      })
+      .eq('id', administratorId)
+      .eq('status', 'pending')
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
@@ -447,11 +819,328 @@ export const rejectAdministrator = async (req, res) => {
       message: 'Administrator request rejected successfully.',
       administrator,
     });
+
   } catch (error) {
     return handleControllerError(
       res,
       error,
       'Reject administrator error'
+    );
+  }
+};
+
+// ==========================================
+// SUPER ADMIN: LIST ADMINISTRATORS
+// GET /api/admin/users
+// ==========================================
+
+export const getAdministrators = async (req, res) => {
+  try {
+    const {
+      data: administrators,
+      error,
+    } = await supabase
+      .from('admin_users')
+      .select(
+        'id, email, full_name, role, status, created_at'
+      )
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return res.status(200).json({
+      success: true,
+      administrators: administrators || [],
+      count: administrators?.length || 0,
+    });
+
+  } catch (error) {
+    console.error(
+      'Get administrators error:',
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      'Unable to retrieve administrators.'
+    );
+  }
+};
+
+// ==========================================
+// SUPER ADMIN: GET ADMINISTRATOR PERMISSIONS
+// GET /api/admin/users/:id/permissions
+// ==========================================
+
+export const getAdministratorPermissions = async (req, res) => {
+  try {
+    const administratorId = String(
+      req.params.id || ''
+    ).trim();
+
+    if (!administratorId) {
+      return sendError(
+        res,
+        400,
+        'Administrator ID is required.'
+      );
+    }
+
+    const {
+      data: target,
+      error: targetError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, role, status')
+      .eq('id', administratorId)
+      .maybeSingle();
+
+    if (targetError) throw targetError;
+
+    if (!target) {
+      return sendError(
+        res,
+        404,
+        'Administrator record was not found.'
+      );
+    }
+
+    if (target.role === 'owner') {
+      return sendError(
+        res,
+        403,
+        'The Super Admin permissions cannot be changed.'
+      );
+    }
+
+    if (target.status !== 'approved') {
+      return sendError(
+        res,
+        400,
+        'Permissions can only be viewed for approved administrators.'
+      );
+    }
+
+    const {
+      data: records,
+      error,
+    } = await supabase
+      .from('admin_permissions')
+      .select('permission')
+      .eq('user_id', administratorId);
+
+    if (error) throw error;
+
+    return res.status(200).json({
+      success: true,
+      administratorId,
+      permissions: (records || []).map(
+        (record) => record.permission
+      ),
+    });
+
+  } catch (error) {
+    console.error(
+      'Get administrator permissions error:',
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      'Unable to retrieve administrator permissions.'
+    );
+  }
+};
+
+// ==========================================
+// SUPER ADMIN: UPDATE ADMINISTRATOR PERMISSIONS
+// PUT /api/admin/users/:id/permissions
+// ==========================================
+
+export const updateAdministratorPermissions = async (req, res) => {
+  try {
+    const administratorId = String(
+      req.params.id || ''
+    ).trim();
+
+    const submittedPermissions = req.body?.permissions;
+
+    if (!administratorId) {
+      return sendError(
+        res,
+        400,
+        'Administrator ID is required.'
+      );
+    }
+
+    if (
+      !Array.isArray(submittedPermissions) ||
+      submittedPermissions.some(
+        (permission) => typeof permission !== 'string'
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        'Permissions must be supplied as an array of permission names.'
+      );
+    }
+
+    // Remove duplicate permissions.
+    const permissions = [
+      ...new Set(submittedPermissions),
+    ];
+
+    // Validate submitted permissions.
+    const invalidPermissions = permissions.filter(
+      (permission) =>
+        !ALLOWED_ADMIN_PERMISSIONS.has(permission)
+    );
+
+    if (invalidPermissions.length) {
+      return res.status(400).json({
+        success: false,
+        message: 'One or more permissions are not recognised.',
+        invalidPermissions,
+      });
+    }
+
+    // Find target administrator.
+    const {
+      data: target,
+      error: targetError,
+    } = await supabase
+      .from('admin_users')
+      .select('id, role, status')
+      .eq('id', administratorId)
+      .maybeSingle();
+
+    if (targetError) throw targetError;
+
+    if (!target) {
+      return sendError(
+        res,
+        404,
+        'Administrator record was not found.'
+      );
+    }
+
+    // Never modify owner permissions.
+    if (target.role === 'owner') {
+      return sendError(
+        res,
+        403,
+        'The Super Admin permissions cannot be changed.'
+      );
+    }
+
+    if (!ALLOWED_ROLES.includes(target.role)) {
+      return sendError(
+        res,
+        400,
+        'Permissions can only be assigned to admin or editor accounts.'
+      );
+    }
+
+    // Only approved administrators receive permissions.
+    if (target.status !== 'approved') {
+      return sendError(
+        res,
+        400,
+        'Permissions can only be assigned to approved administrators.'
+      );
+    }
+
+    // Read existing permissions.
+    const {
+      data: currentRecords,
+      error: readError,
+    } = await supabase
+      .from('admin_permissions')
+      .select('id, permission')
+      .eq('user_id', administratorId);
+
+    if (readError) throw readError;
+
+    const current = currentRecords || [];
+
+    const currentNames = new Set(
+      current.map((record) => record.permission)
+    );
+
+    const requestedNames = new Set(permissions);
+
+    // Permissions to grant.
+    const toInsert = permissions
+      .filter(
+        (permission) => !currentNames.has(permission)
+      )
+      .map((permission) => ({
+        user_id: administratorId,
+        permission,
+        granted_by: req.admin.id,
+      }));
+
+    // Permissions to revoke.
+    const toDelete = current
+      .filter(
+        (record) => !requestedNames.has(record.permission)
+      )
+      .map((record) => record.id);
+
+    // Insert new permissions.
+    if (toInsert.length) {
+      const {
+        error: insertError,
+      } = await supabase
+        .from('admin_permissions')
+        .insert(toInsert);
+
+      if (insertError) throw insertError;
+    }
+
+    // Delete revoked permissions.
+    if (toDelete.length) {
+      const {
+        error: deleteError,
+      } = await supabase
+        .from('admin_permissions')
+        .delete()
+        .in('id', toDelete);
+
+      if (deleteError) {
+        console.error(
+          'Permission deletion error:',
+          deleteError
+        );
+
+        return sendError(
+          res,
+          500,
+          'New permissions were saved, but some removed permissions could not be cleared. Please retry.'
+        );
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Administrator permissions updated successfully.',
+      administratorId,
+      permissions,
+    });
+
+  } catch (error) {
+    console.error(
+      'Update administrator permissions error:',
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      'Unable to update administrator permissions.'
     );
   }
 };

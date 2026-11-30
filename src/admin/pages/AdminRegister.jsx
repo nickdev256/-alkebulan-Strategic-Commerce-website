@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -16,6 +17,8 @@ import { supabase } from '../../lib/supabase';
 import AuthLayout from '../components/AuthLayout';
 import './AdminRegister.css';
 
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 export default function AdminRegister() {
   const navigate = useNavigate();
 
@@ -30,11 +33,40 @@ export default function AdminRegister() {
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  // STEP 1: Register the user and request an email OTP.
+  // Create the administrator profile through the backend.
+  const submitAdministratorRequest = async (accessToken) => {
+    if (!API_URL) {
+      throw new Error('VITE_API_URL is missing from your frontend environment variables.');
+    }
+
+    const response = await fetch(`${API_URL}/api/admin/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        full_name: fullName.trim(),
+      }),
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.message ||
+        result.error ||
+        'Your administrator request could not be submitted.'
+      );
+    }
+
+    return result;
+  };
+
+  // STEP 1: Register the user.
   const handleRegister = async (event) => {
     event.preventDefault();
     setError('');
@@ -44,7 +76,7 @@ export default function AdminRegister() {
       return;
     }
 
-    if (!normalizedEmail) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -62,7 +94,6 @@ export default function AdminRegister() {
     setSubmitting(true);
 
     try {
-      // Prevent accidentally registering an existing signed-in account.
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
@@ -85,11 +116,10 @@ export default function AdminRegister() {
       if (signUpError) throw signUpError;
 
       if (data.session) {
-        // OTP verification must be enabled in Supabase.
         await supabase.auth.signOut();
 
         throw new Error(
-          'Email OTP verification is not enabled. Please enable email confirmation in Supabase before registering.'
+          'Email confirmation is not enabled. Please enable email confirmation in Supabase.'
         );
       }
 
@@ -105,7 +135,7 @@ export default function AdminRegister() {
     }
   };
 
-  // STEP 2: Verify the OTP sent to the user's email.
+  // STEP 2: Verify the OTP and submit the administrator request.
   const handleVerifyOtp = async (event) => {
     event.preventDefault();
     setError('');
@@ -135,51 +165,61 @@ export default function AdminRegister() {
         );
       }
 
-      // Create the administrator profile only after email verification.
-      // New registrations can never assign themselves owner privileges.
-      const { error: profileError } = await supabase
-        .from('admin_users')
-        .insert({
-          id: data.user.id,
-          email: normalizedEmail,
-          full_name: fullName.trim(),
-          role: 'editor',
-          status: 'pending',
-        });
+      // The backend creates the profile with editor + pending.
+      await submitAdministratorRequest(data.session.access_token);
 
-      if (profileError) {
-        // Do not overwrite an existing administrator's role or status.
-        if (profileError.code === '23505') {
-          const { data: existingProfile, error: lookupError } =
-            await supabase
-              .from('admin_users')
-              .select('id, status')
-              .eq('id', data.user.id)
-              .maybeSingle();
-
-          if (lookupError || !existingProfile) {
-            throw profileError;
-          }
-        } else {
-          throw new Error(
-            `Your email was verified, but your administrator profile could not be created. ${profileError.message}`
-          );
-        }
-      }
-
-      setSuccess(true);
       setStep('success');
 
-      // The user must wait for owner approval before logging in.
-      await supabase.auth.signOut();
+      // Sign out after successful registration.
+      await supabase.auth.signOut().catch(() => {});
     } catch (err) {
       setError(err.message || 'Unable to verify your email.');
+
+      // If OTP was verified but profile creation failed,
+      // preserve the session and allow the user to retry.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.user?.email_confirmed_at) {
+        setStep('profile');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Resend the OTP.
+  // STEP 3: Retry profile creation if the email is already verified.
+  const handleRetryProfile = async () => {
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      if (!session?.access_token) {
+        throw new Error(
+          'Your verification session has expired. Please contact the website owner.'
+        );
+      }
+
+      await submitAdministratorRequest(session.access_token);
+
+      setStep('success');
+      await supabase.auth.signOut().catch(() => {});
+    } catch (err) {
+      setError(err.message || 'Unable to submit your administrator request.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Resend the verification code.
   const handleResendOtp = async () => {
     setError('');
     setResending(true);
@@ -193,7 +233,6 @@ export default function AdminRegister() {
       if (resendError) throw resendError;
 
       setOtp('');
-      setError('');
       alert('A new verification code has been sent to your email.');
     } catch (err) {
       setError(err.message || 'Unable to resend the verification code.');
@@ -235,7 +274,9 @@ export default function AdminRegister() {
               ? 'ADMINISTRATOR REGISTRATION'
               : step === 'verify'
                 ? 'EMAIL VERIFICATION'
-                : 'REGISTRATION COMPLETE'}
+                : step === 'profile'
+                  ? 'ADMINISTRATOR REQUEST'
+                  : 'REGISTRATION COMPLETE'}
           </p>
 
           <h1>
@@ -243,7 +284,9 @@ export default function AdminRegister() {
               ? 'Create your account.'
               : step === 'verify'
                 ? 'Verify your email.'
-                : 'Registration successful.'}
+                : step === 'profile'
+                  ? 'Complete your registration.'
+                  : 'Registration successful.'}
           </h1>
 
           <p className="ag-auth-description">
@@ -252,6 +295,9 @@ export default function AdminRegister() {
 
             {step === 'verify' &&
               `We have sent a 6-digit verification code to ${normalizedEmail}. Enter it below to verify your email.`}
+
+            {step === 'profile' &&
+              'Your email has been verified. Submit your administrator request to complete registration.'}
 
             {step === 'success' &&
               'Your email has been verified and your administrator access request has been submitted.'}
@@ -268,10 +314,8 @@ export default function AdminRegister() {
 
               <div className="ag-auth-field">
                 <label htmlFor="register-name">Full name</label>
-
                 <div className="ag-auth-input-wrap">
                   <UserRound size={18} />
-
                   <input
                     id="register-name"
                     type="text"
@@ -286,10 +330,8 @@ export default function AdminRegister() {
 
               <div className="ag-auth-field">
                 <label htmlFor="register-email">Email address</label>
-
                 <div className="ag-auth-input-wrap">
                   <Mail size={18} />
-
                   <input
                     id="register-email"
                     type="email"
@@ -304,10 +346,8 @@ export default function AdminRegister() {
 
               <div className="ag-auth-field">
                 <label htmlFor="register-password">Create password</label>
-
                 <div className="ag-auth-input-wrap">
                   <LockKeyhole size={18} />
-
                   <input
                     id="register-password"
                     type={showPassword ? 'text' : 'password'}
@@ -334,18 +374,14 @@ export default function AdminRegister() {
                 <label htmlFor="register-confirm-password">
                   Confirm password
                 </label>
-
                 <div className="ag-auth-input-wrap">
                   <LockKeyhole size={18} />
-
                   <input
                     id="register-confirm-password"
                     type="password"
                     placeholder="Enter your password again"
                     value={confirmPassword}
-                    onChange={(event) =>
-                      setConfirmPassword(event.target.value)
-                    }
+                    onChange={(event) => setConfirmPassword(event.target.value)}
                     autoComplete="new-password"
                     required
                   />
@@ -373,10 +409,8 @@ export default function AdminRegister() {
 
               <div className="ag-auth-field">
                 <label htmlFor="register-otp">6-digit verification code</label>
-
                 <div className="ag-auth-input-wrap">
                   <Mail size={18} />
-
                   <input
                     id="register-otp"
                     type="text"
@@ -405,7 +439,7 @@ export default function AdminRegister() {
                 type="button"
                 className="ag-register-resend"
                 onClick={handleResendOtp}
-                disabled={resending}
+                disabled={resending || submitting}
               >
                 <RefreshCw size={16} />
                 {resending ? 'Sending code...' : 'Resend verification code'}
@@ -419,12 +453,35 @@ export default function AdminRegister() {
                   setOtp('');
                   setStep('register');
                 }}
+                disabled={submitting}
               >
                 <ArrowLeft size={16} />
                 Back to registration
               </button>
 
             </form>
+          )}
+
+          {step === 'profile' && (
+            <div className="ag-register-success">
+              <Mail size={38} />
+
+              <h2>Email verified</h2>
+
+              <p>
+                Your email is verified, but your administrator profile
+                has not yet been submitted.
+              </p>
+
+              <button
+                type="button"
+                className="ag-auth-submit"
+                onClick={handleRetryProfile}
+                disabled={submitting}
+              >
+                {submitting ? 'Submitting request...' : 'Retry submission'}
+              </button>
+            </div>
           )}
 
           {step === 'success' && (
@@ -435,11 +492,12 @@ export default function AdminRegister() {
 
               <p>
                 Your email has been verified. Your administrator account
-                is now awaiting approval from the website owner.
+                has been submitted as a pending editor account.
               </p>
 
               <p>
-                You will be able to log in once your account has been approved.
+                The website owner must approve your account before you
+                can log in to the CMS.
               </p>
 
               <button
@@ -458,7 +516,9 @@ export default function AdminRegister() {
               <span>
                 {step === 'register'
                   ? 'Email verification and owner approval required'
-                  : 'Your email must be verified before approval'}
+                  : step === 'verify'
+                    ? 'Your email must be verified before approval'
+                    : 'Your registration is protected by owner approval'}
               </span>
             </div>
           )}

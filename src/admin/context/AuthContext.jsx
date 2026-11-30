@@ -11,10 +11,38 @@ import { supabase } from '../../lib/supabase';
 
 const AuthContext = createContext(null);
 
+// ==========================================
+// BACKEND API URL
+// ==========================================
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/$/, '');
+
+// ==========================================
+// AUTH PROVIDER
+// ==========================================
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [admin, setAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const [permissions, setPermissions] = useState([]);
+  const [permissionsLoading, setPermissionsLoading] = useState(false);
+  const [permissionsError, setPermissionsError] = useState(null);
+
+  // ==========================================
+  // CLEAR AUTHENTICATION STATE
+  // ==========================================
+
+  const clearAuthState = useCallback(() => {
+    setUser(null);
+    setAdmin(null);
+    setPermissions([]);
+    setPermissionsError(null);
+    setPermissionsLoading(false);
+  }, []);
 
   // ==========================================
   // VERIFY ADMINISTRATOR PROFILE
@@ -23,6 +51,7 @@ export function AuthProvider({ children }) {
   const verifyAdmin = useCallback(async (authUser) => {
     if (!authUser?.id) {
       setAdmin(null);
+      setPermissions([]);
       return null;
     }
 
@@ -34,25 +63,106 @@ export function AuthProvider({ children }) {
 
     if (error) {
       console.error('Admin verification failed:', error);
+
       setAdmin(null);
-      throw new Error('Unable to verify administrator access.');
+      setPermissions([]);
+
+      throw new Error(
+        'Unable to verify administrator access.'
+      );
     }
 
     if (!data) {
       setAdmin(null);
+      setPermissions([]);
       return null;
     }
 
-    // Only approved administrators are granted dashboard access.
-    // Pending and rejected profiles are returned for status checks,
-    // but they are never stored as authenticated administrators.
+    // Only approved administrators can access the CMS.
     if (data.status !== 'approved') {
       setAdmin(null);
+      setPermissions([]);
       return data;
     }
 
     setAdmin(data);
+
     return data;
+  }, []);
+
+  // ==========================================
+  // FETCH ADMINISTRATOR PERMISSIONS
+  // ==========================================
+
+  const fetchPermissions = useCallback(async (accessToken, role) => {
+    if (!accessToken) {
+      setPermissions([]);
+      setPermissionsError('Authentication token is missing.');
+      setPermissionsLoading(false);
+
+      throw new Error('Authentication token is missing.');
+    }
+
+    setPermissionsLoading(true);
+    setPermissionsError(null);
+
+    try {
+      // Owner automatically has all permissions.
+      // Individual permissions are not required.
+      if (role === 'owner') {
+        setPermissions([]);
+        return [];
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/admin/permissions/me`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(
+          'The server returned an invalid permissions response.'
+        );
+      }
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message ||
+          'Unable to retrieve administrator permissions.'
+        );
+      }
+
+      const assignedPermissions = Array.isArray(result.permissions)
+        ? result.permissions
+        : [];
+
+      setPermissions(assignedPermissions);
+
+      return assignedPermissions;
+
+    } catch (error) {
+      console.error('Permission loading failed:', error);
+
+      // Fail closed: never grant permissions when
+      // the backend cannot verify them.
+      setPermissions([]);
+      setPermissionsError(error.message);
+
+      throw error;
+
+    } finally {
+      setPermissionsLoading(false);
+    }
   }, []);
 
   // ==========================================
@@ -63,6 +173,72 @@ export function AuthProvider({ children }) {
     let mounted = true;
     let verificationRequest = 0;
 
+    const handleAuthChange = async (session) => {
+      const currentRequest = ++verificationRequest;
+
+      if (!session?.user) {
+        if (!mounted) return;
+
+        clearAuthState();
+        setLoading(false);
+
+        return;
+      }
+
+      if (!mounted) return;
+
+      setUser(session.user);
+      setAdmin(null);
+      setPermissions([]);
+      setPermissionsError(null);
+
+      try {
+        const adminProfile = await verifyAdmin(session.user);
+
+        if (!mounted || currentRequest !== verificationRequest) {
+          return;
+        }
+
+        // Account has no administrator profile.
+        // It may be in the registration process.
+        if (!adminProfile) {
+          setAdmin(null);
+          setPermissions([]);
+          return;
+        }
+
+        // Pending or rejected administrators cannot access CMS.
+        if (adminProfile.status !== 'approved') {
+          setAdmin(null);
+          setPermissions([]);
+          return;
+        }
+
+        // Load individual permissions for admin/editor.
+        await fetchPermissions(
+          session.access_token,
+          adminProfile.role
+        );
+
+      } catch (error) {
+        console.error(
+          'Administrator authentication error:',
+          error
+        );
+
+        if (mounted && currentRequest === verificationRequest) {
+          setAdmin(null);
+          setPermissions([]);
+          setPermissionsError(error.message);
+        }
+
+      } finally {
+        if (mounted && currentRequest === verificationRequest) {
+          setLoading(false);
+        }
+      }
+    };
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -71,48 +247,37 @@ export function AuthProvider({ children }) {
       if (event === 'SIGNED_OUT' || !session?.user) {
         verificationRequest += 1;
 
-        setUser(null);
-        setAdmin(null);
+        clearAuthState();
+        setLoading(false);
+
+        return;
+      }
+
+      // Defer Supabase/database operations outside
+      // the synchronous auth-state callback.
+      Promise.resolve().then(() => {
+        if (mounted) {
+          return handleAuthChange(session);
+        }
+      });
+    });
+
+    // Also check an existing session when the app starts.
+    // This covers sessions already stored before the listener.
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!mounted) return;
+
+      if (error) {
+        console.error('Session retrieval failed:', error);
+        clearAuthState();
         setLoading(false);
         return;
       }
 
-      const currentRequest = ++verificationRequest;
+      // The listener may already be processing a newer session.
+      if (verificationRequest > 0) return;
 
-      setUser(session.user);
-
-      // Run Supabase database requests outside the auth callback.
-      Promise.resolve().then(async () => {
-        if (!mounted || currentRequest !== verificationRequest) return;
-
-        try {
-          const adminProfile = await verifyAdmin(session.user);
-
-          if (!mounted || currentRequest !== verificationRequest) return;
-
-          // IMPORTANT:
-          // Do not sign out pending users here.
-          // OTP verification may trigger SIGNED_IN before the
-          // AdminRegister component inserts their pending profile.
-          //
-          // Pending and rejected users remain blocked because
-          // isAuthenticated requires an approved admin profile.
-
-          if (!adminProfile || adminProfile.status !== 'approved') {
-            setAdmin(null);
-          }
-        } catch (error) {
-          console.error('Administrator authentication error:', error);
-
-          if (mounted && currentRequest === verificationRequest) {
-            setAdmin(null);
-          }
-        } finally {
-          if (mounted && currentRequest === verificationRequest) {
-            setLoading(false);
-          }
-        }
-      });
+      handleAuthChange(data.session);
     });
 
     return () => {
@@ -120,7 +285,7 @@ export function AuthProvider({ children }) {
       verificationRequest += 1;
       subscription.unsubscribe();
     };
-  }, [verifyAdmin]);
+  }, [verifyAdmin, fetchPermissions, clearAuthState]);
 
   // ==========================================
   // LOGIN
@@ -138,9 +303,14 @@ export function AuthProvider({ children }) {
       throw new Error(error.message);
     }
 
-    if (!data.user) {
+    if (!data.user || !data.session) {
       await supabase.auth.signOut();
-      throw new Error('Unable to authenticate this account.');
+
+      clearAuthState();
+
+      throw new Error(
+        'Unable to authenticate this account.'
+      );
     }
 
     setUser(data.user);
@@ -172,6 +342,11 @@ export function AuthProvider({ children }) {
         );
       }
 
+      await fetchPermissions(
+        data.session.access_token,
+        adminProfile.role
+      );
+
       setUser(data.user);
       setAdmin(adminProfile);
 
@@ -179,11 +354,11 @@ export function AuthProvider({ children }) {
         user: data.user,
         admin: adminProfile,
       };
+
     } catch (error) {
       await supabase.auth.signOut();
 
-      setUser(null);
-      setAdmin(null);
+      clearAuthState();
 
       throw error;
     }
@@ -200,8 +375,7 @@ export function AuthProvider({ children }) {
       throw new Error(error.message);
     }
 
-    setUser(null);
-    setAdmin(null);
+    clearAuthState();
   };
 
   // ==========================================
@@ -231,7 +405,9 @@ export function AuthProvider({ children }) {
 
   const updatePassword = async (password) => {
     if (!password || password.length < 8) {
-      throw new Error('Your password must contain at least 8 characters.');
+      throw new Error(
+        'Your password must contain at least 8 characters.'
+      );
     }
 
     const { data, error } = await supabase.auth.updateUser({
@@ -264,20 +440,44 @@ export function AuthProvider({ children }) {
     isAdmin && admin.role === 'owner'
   );
 
+  // ==========================================
+  // PERMISSION CHECKER
+  // ==========================================
+
+  const hasPermission = useCallback((permission) => {
+    if (!isAdmin) return false;
+
+    // Owner automatically has all permissions.
+    if (admin?.role === 'owner') return true;
+
+    return permissions.includes(permission);
+  }, [isAdmin, admin, permissions]);
+
+  // ==========================================
+  // CONTEXT VALUE
+  // ==========================================
+
   const value = {
     user,
     admin,
     loading,
 
+    permissions,
+    permissionsLoading,
+    permissionsError,
+
     isAuthenticated: isAdmin,
     isAdmin,
     isOwner,
+
+    hasPermission,
 
     login,
     logout,
     resetPassword,
     updatePassword,
     verifyAdmin,
+    fetchPermissions,
   };
 
   return (

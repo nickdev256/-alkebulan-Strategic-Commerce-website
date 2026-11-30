@@ -2,32 +2,90 @@
 import express from 'express';
 
 import {
+  registerAdministratorProfile,
   inviteAdministrator,
   getPendingAdministrators,
   approveAdministrator,
   rejectAdministrator,
+  getMyPermissions,
+  getAdministrators,
+  getAdministratorPermissions,
+  updateAdministratorPermissions,
 } from '../controllers/adminController.js';
+
+import {
+  requireAdmin,
+  requireOwner,
+} from '../middleware/requireAdmin.js';
 
 const router = express.Router();
 
 // ==========================================
-// ADMINISTRATOR INVITATIONS
+// PUBLIC ROUTES WITH CONTROLLER AUTHENTICATION
 // ==========================================
 
-// POST /api/admin/invitations
-router.post('/invitations', inviteAdministrator);
+// Registration requires a valid Supabase access token.
+// The controller verifies the token and confirmed email.
+router.post(
+  '/register',
+  registerAdministratorProfile
+);
+
+// Approved administrators can retrieve their own permissions.
+// Keep this BEFORE the owner-only middleware.
+router.get(
+  '/permissions/me',
+  requireAdmin,
+  getMyPermissions
+);
 
 // ==========================================
-// ADMINISTRATOR APPROVALS
+// OWNER-ONLY ROUTES
+// All routes below require an approved Super Admin.
 // ==========================================
 
-// GET /api/admin/pending
-router.get('/pending', getPendingAdministrators);
+router.use(requireAdmin, requireOwner);
 
-// PATCH /api/admin/:id/approve
-router.patch('/:id/approve', approveAdministrator);
+// Administrator listing
+router.get(
+  '/users',
+  getAdministrators
+);
 
-// PATCH /api/admin/:id/reject
-router.patch('/:id/reject', rejectAdministrator);
+// Retrieve an administrator's permissions
+router.get(
+  '/users/:id/permissions',
+  getAdministratorPermissions
+);
+
+// Update an administrator's permissions
+router.put(
+  '/users/:id/permissions',
+  updateAdministratorPermissions
+);
+
+// Invite an administrator
+router.post(
+  '/invitations',
+  inviteAdministrator
+);
+
+// View pending administrator registrations
+router.get(
+  '/pending',
+  getPendingAdministrators
+);
+
+// Approve an administrator
+router.patch(
+  '/:id/approve',
+  approveAdministrator
+);
+
+// Reject an administrator
+router.patch(
+  '/:id/reject',
+  rejectAdministrator
+);
 
 export default router;

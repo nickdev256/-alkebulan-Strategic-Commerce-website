@@ -25,7 +25,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Verify the access token with Supabase.
+    // Verify access token with Supabase.
     const {
       data: authData,
       error: authError,
@@ -40,7 +40,7 @@ export const requireAdmin = async (req, res, next) => {
 
     const authenticatedUser = authData.user;
 
-    // Find the corresponding administrator record.
+    // Find corresponding administrator record.
     const {
       data: admin,
       error: adminError,
@@ -59,7 +59,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Confirm that the account exists and is approved.
+    // Confirm account exists and is approved.
     if (!admin || admin.status !== 'approved') {
       return res.status(403).json({
         success: false,
@@ -67,7 +67,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Ensure the administrator record matches the authenticated email.
+    // Verify authenticated email matches admin record.
     if (
       !authenticatedUser.email ||
       !admin.email ||
@@ -80,7 +80,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Allow only recognised administrator roles.
+    // Allow recognised roles only.
     if (!['owner', 'admin', 'editor'].includes(admin.role)) {
       return res.status(403).json({
         success: false,
@@ -88,7 +88,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Attach verified identity and administrator permissions.
+    // Attach verified identity to request.
     req.user = authenticatedUser;
     req.admin = admin;
 
@@ -119,16 +119,81 @@ export const requireAdminOrOwner = (req, res, next) => {
 };
 
 // ==========================================
-// REQUIRE OWNER
+// REQUIRE SUPER ADMIN / OWNER
 // ==========================================
 
 export const requireOwner = (req, res, next) => {
   if (!req.admin || req.admin.role !== 'owner') {
     return res.status(403).json({
       success: false,
-      message: 'Owner permission required.',
+      message: 'Super Admin permission required.',
     });
   }
 
   return next();
+};
+
+// ==========================================
+// REQUIRE A SPECIFIC PERMISSION
+// ==========================================
+
+export const requirePermission = (permission) => {
+  return async (req, res, next) => {
+    try {
+      if (!req.admin) {
+        return res.status(401).json({
+          success: false,
+          message: 'Administrator authentication required.',
+        });
+      }
+
+      // Super Admin automatically has every permission.
+      if (req.admin.role === 'owner') {
+        return next();
+      }
+
+      if (!permission || typeof permission !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid permission is required.',
+        });
+      }
+
+      // Check whether the user has been assigned this permission.
+      const {
+        data: assignedPermission,
+        error,
+      } = await supabase
+        .from('admin_permissions')
+        .select('id')
+        .eq('user_id', req.admin.id)
+        .eq('permission', permission)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Permission verification failed:', error);
+
+        return res.status(500).json({
+          success: false,
+          message: 'Could not verify user permissions.',
+        });
+      }
+
+      if (!assignedPermission) {
+        return res.status(403).json({
+          success: false,
+          message: `You do not have permission to perform this action: ${permission}`,
+        });
+      }
+
+      return next();
+    } catch (error) {
+      console.error('Permission middleware error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Permission verification failed.',
+      });
+    }
+  };
 };

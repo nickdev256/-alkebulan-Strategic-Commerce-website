@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -26,14 +27,31 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const redirectTo =
-    location.state?.from?.pathname || '/admin/dashboard';
-
+  // Redirect according to administrator role.
   useEffect(() => {
-    if (!loading && user && admin?.status === 'approved') {
-      navigate(redirectTo, { replace: true });
+    if (loading || !user || admin?.status !== 'approved') {
+      return;
     }
-  }, [loading, user, admin, navigate, redirectTo]);
+
+    // Owner always enters the Super Admin Dashboard.
+    if (admin.role === 'owner') {
+      navigate('/admin/super-admin', { replace: true });
+      return;
+    }
+
+    // Other approved administrators enter the normal dashboard.
+    const requestedPath = location.state?.from?.pathname;
+
+    const destination =
+      requestedPath?.startsWith('/admin/') &&
+      requestedPath !== '/admin/login' &&
+      requestedPath !== '/admin/super-admin'
+        ? requestedPath
+        : '/admin/dashboard';
+
+    navigate(destination, { replace: true });
+
+  }, [loading, user, admin, navigate, location.state]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -47,16 +65,18 @@ export default function AdminLogin() {
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      await login(email.trim().toLowerCase(), password);
     } catch (err) {
       setError(
-        err.message || 'Unable to sign in. Please check your credentials.'
+        err.message ||
+          'Unable to sign in. Please check your credentials.'
       );
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Avoid displaying the login form while redirecting an approved user.
   if (!loading && user && admin?.status === 'approved') {
     return null;
   }
@@ -64,6 +84,7 @@ export default function AdminLogin() {
   return (
     <AuthLayout>
       <div className="ag-auth-container">
+
         <Link to="/" className="ag-auth-brand">
           <span className="ag-auth-brand-mark">AG</span>
           <span>
@@ -77,7 +98,9 @@ export default function AdminLogin() {
             <LockKeyhole size={25} />
           </div>
 
-          <p className="ag-auth-eyebrow">SECURE ADMINISTRATION</p>
+          <p className="ag-auth-eyebrow">
+            SECURE ADMINISTRATION
+          </p>
 
           <h1>Welcome back.</h1>
 
@@ -100,7 +123,9 @@ export default function AdminLogin() {
 
           <form onSubmit={handleSubmit}>
             <div className="ag-auth-field">
-              <label htmlFor="admin-email">Email address</label>
+              <label htmlFor="admin-email">
+                Email address
+              </label>
 
               <div className="ag-auth-input-wrap">
                 <Mail size={18} />
@@ -110,7 +135,9 @@ export default function AdminLogin() {
                   type="email"
                   placeholder="admin@example.com"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) =>
+                    setEmail(event.target.value)
+                  }
                   autoComplete="username"
                   required
                 />
@@ -119,7 +146,9 @@ export default function AdminLogin() {
 
             <div className="ag-auth-field">
               <div className="ag-auth-label-row">
-                <label htmlFor="admin-password">Password</label>
+                <label htmlFor="admin-password">
+                  Password
+                </label>
 
                 <Link to="/admin/forgot-password">
                   Forgot password?
@@ -134,7 +163,9 @@ export default function AdminLogin() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) =>
+                    setPassword(event.target.value)
+                  }
                   autoComplete="current-password"
                   required
                 />
@@ -142,12 +173,18 @@ export default function AdminLogin() {
                 <button
                   type="button"
                   className="ag-auth-password-toggle"
-                  onClick={() => setShowPassword((visible) => !visible)}
+                  onClick={() =>
+                    setShowPassword((visible) => !visible)
+                  }
                   aria-label={
-                    showPassword ? 'Hide password' : 'Show password'
+                    showPassword
+                      ? 'Hide password'
+                      : 'Show password'
                   }
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showPassword
+                    ? <EyeOff size={18} />
+                    : <Eye size={18} />}
                 </button>
               </div>
             </div>
@@ -157,13 +194,18 @@ export default function AdminLogin() {
               className="ag-auth-submit"
               disabled={submitting || loading}
             >
-              {submitting ? 'Signing in...' : 'Sign in securely'}
+              {submitting
+                ? 'Signing in...'
+                : 'Sign in securely'}
+
               {!submitting && <ArrowRight size={18} />}
             </button>
           </form>
 
           <div className="ag-auth-register">
-            <p>Don't have an administrator account?</p>
+            <p>
+              Don't have an administrator account?
+            </p>
 
             <Link to="/admin/register">
               <UserPlus size={17} />
@@ -174,7 +216,9 @@ export default function AdminLogin() {
 
           <div className="ag-auth-security">
             <ShieldCheck size={17} />
-            <span>Protected administrator access</span>
+            <span>
+              Protected administrator access
+            </span>
           </div>
         </div>
 

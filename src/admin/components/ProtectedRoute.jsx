@@ -9,7 +9,7 @@ export default function ProtectedRoute() {
   const { user, admin, loading } = useAuth();
   const location = useLocation();
 
-  // Wait until Supabase finishes checking the session.
+  // Wait until Supabase and the admin profile have been checked.
   if (loading) {
     return (
       <div className="admin-auth-loading">
@@ -49,6 +49,35 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Administrator is verified.
+  // Only approved administrators can access protected pages.
+  if (admin.status !== 'approved') {
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{
+          error:
+            admin.status === 'pending'
+              ? 'Your administrator account is awaiting approval.'
+              : 'Your administrator account has not been approved.',
+        }}
+      />
+    );
+  }
+
+  // Restrict the Super Admin Dashboard to the owner.
+  const isSuperAdminRoute =
+    location.pathname.startsWith('/admin/super-admin');
+
+  if (isSuperAdminRoute && admin.role !== 'owner') {
+    return (
+      <Navigate
+        to="/admin/dashboard"
+        replace
+      />
+    );
+  }
+
+  // Approved and authorised administrator.
   return <Outlet />;
 }

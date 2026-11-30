@@ -87,25 +87,15 @@ const GLOBE_EDGE_LAYERS = 12;
 // ==========================================
 
 const navigation = [
-
-  { label: 'Overview', icon: LayoutDashboard },
-
-  { label: 'Website Content', icon: FileText },
-
-  { label: 'Services', icon: BriefcaseBusiness },
-
-  { label: 'Portfolio', icon: Image },
-
-  { label: 'Team Members', icon: Users },
-
-  { label: 'Messages', icon: Mail },
-
-  { label: 'Newsletter', icon: Newspaper },
-
-  { label: 'Settings', icon: Settings },
-
+  { label: 'Overview', icon: LayoutDashboard, permission: 'dashboard.view' },
+  { label: 'Website Content', icon: FileText, permission: 'website.view', managePermission: 'website.manage' },
+  { label: 'Services', icon: BriefcaseBusiness, permission: 'services.view', managePermission: 'services.manage' },
+  { label: 'Portfolio', icon: Image, permission: 'portfolio.view', managePermission: 'portfolio.manage' },
+  { label: 'Team Members', icon: Users, permission: 'team.view', managePermission: 'team.manage' },
+  { label: 'Messages', icon: Mail, permission: 'messages.view' },
+  { label: 'Newsletter', icon: Newspaper, permission: 'newsletter.view', managePermission: 'newsletter.manage' },
+  { label: 'Settings', icon: Settings, permission: 'settings.manage' },
   { label: 'User Approvals', icon: ShieldCheck, ownerOnly: true },
-
 ];
 
 // ==========================================
@@ -115,57 +105,41 @@ const navigation = [
 // ==========================================
 
 const quickLinks = [
-
   {
-
     label: 'Website Content',
-
     description: 'Edit homepage and website information',
-
     icon: FileText,
-
+    permission: 'website.view',
+    managePermission: 'website.manage',
   },
-
   {
-
     label: 'Services',
-
     description: 'Manage your service offerings',
-
     icon: BriefcaseBusiness,
-
+    permission: 'services.view',
+    managePermission: 'services.manage',
   },
-
   {
-
     label: 'Portfolio',
-
     description: 'Update projects and case studies',
-
     icon: Image,
-
+    permission: 'portfolio.view',
+    managePermission: 'portfolio.manage',
   },
-
   {
-
     label: 'Team Members',
-
     description: 'Manage team profiles',
-
     icon: Users,
-
+    permission: 'team.view',
+    managePermission: 'team.manage',
   },
-
   {
-
     label: 'Newsletter',
-
     description: 'Manage email subscribers',
-
     icon: Newspaper,
-
+    permission: 'newsletter.view',
+    managePermission: 'newsletter.manage',
   },
-
 ];
 
 // ==========================================
@@ -240,7 +214,25 @@ const getGreeting = () => {
 
 export default function AdminDashboard() {
 
-  const { admin, user, logout, isOwner } = useAuth();
+  const {
+    admin,
+    user,
+    logout,
+    isOwner,
+    hasPermission,
+    permissionsLoading,
+  } = useAuth();
+
+  const canAccess = useCallback(
+    (item) =>
+      Boolean(
+        isOwner ||
+        (item.ownerOnly && isOwner) ||
+        (item.permission && hasPermission(item.permission)) ||
+        (item.managePermission && hasPermission(item.managePermission))
+      ),
+    [isOwner, hasPermission]
+  );
 
   const navigate = useNavigate();
 
@@ -343,6 +335,18 @@ export default function AdminDashboard() {
   // ==========================================
 
   const loadDashboardData = useCallback(async () => {
+    if (!isOwner && !hasPermission('dashboard.view')) {
+      setDashboardStats({
+        administrators: null,
+        subscribers: null,
+        campaigns: null,
+        messages: null,
+      });
+      setRecentActivities([]);
+      setDashboardLoading(false);
+      return;
+    }
+
     setDashboardLoading(true);
     setDashboardError('');
 
@@ -362,10 +366,16 @@ export default function AdminDashboard() {
     try {
       const [administrators, subscribers, campaigns, messages] =
         await Promise.all([
-          fetchCount('admin_users'),
-          fetchCount('newsletter_subscribers'),
-          fetchCount('newsletter_campaigns'),
-          fetchCount('contact_enquiries'),
+          isOwner ? fetchCount('admin_users') : Promise.resolve(null),
+          (isOwner || hasPermission('newsletter.view'))
+            ? fetchCount('newsletter_subscribers')
+            : Promise.resolve(null),
+          (isOwner || hasPermission('newsletter.view'))
+            ? fetchCount('newsletter_campaigns')
+            : Promise.resolve(null),
+          (isOwner || hasPermission('messages.view'))
+            ? fetchCount('contact_enquiries')
+            : Promise.resolve(null),
         ]);
 
       setDashboardStats({
@@ -375,24 +385,28 @@ export default function AdminDashboard() {
         messages,
       });
 
-      const { data: enquiries, error: enquiriesError } = await supabase
-        .from('contact_enquiries')
-        .select('id, full_name, created_at')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      if (enquiriesError) {
-        console.error('Recent contact enquiries could not be loaded:', enquiriesError);
+      if (!isOwner && !hasPermission('messages.view')) {
         setRecentActivities([]);
       } else {
-        setRecentActivities(
-          (enquiries || []).map((enquiry) => ({
-            id: enquiry.id,
-            title: 'New contact enquiry',
-            description: `Received from ${enquiry.full_name || 'Website visitor'}`,
-            time: formatDate(enquiry.created_at),
-          }))
-        );
+        const { data: enquiries, error: enquiriesError } = await supabase
+          .from('contact_enquiries')
+          .select('id, full_name, created_at')
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        if (enquiriesError) {
+        console.error('Recent contact enquiries could not be loaded:', enquiriesError);
+        setRecentActivities([]);
+        } else {
+          setRecentActivities(
+            (enquiries || []).map((enquiry) => ({
+              id: enquiry.id,
+              title: 'New contact enquiry',
+              description: `Received from ${enquiry.full_name || 'Website visitor'}`,
+              time: formatDate(enquiry.created_at),
+            }))
+          );
+        }
       }
 
       if ([administrators, subscribers, campaigns, messages].every((value) => value === null)) {
@@ -406,11 +420,25 @@ export default function AdminDashboard() {
     } finally {
       setDashboardLoading(false);
     }
-  }, []);
+  }, [isOwner, hasPermission]);
 
   useEffect(() => {
-    loadDashboardData();
-  }, [loadDashboardData]);
+    if (permissionsLoading) return;
+    if (canAccess(navigation.find((item) => item.label === activeSection) || {})) {
+      return;
+    }
+
+    const firstAvailable = navigation.find((item) => canAccess(item));
+    if (firstAvailable) {
+      setActiveSection(firstAvailable.label);
+    }
+  }, [permissionsLoading, activeSection, canAccess, loadDashboardData]);
+
+  useEffect(() => {
+    if (!permissionsLoading && activeSection === 'Overview' && canAccess(navigation[0])) {
+      loadDashboardData();
+    }
+  }, [permissionsLoading, activeSection, canAccess, loadDashboardData]);
 
   const statistics = [
     {
@@ -418,26 +446,37 @@ export default function AdminDashboard() {
       value: dashboardStats.administrators,
       note: 'Registered CMS administrators',
       icon: Users,
+      permission: 'owner',
     },
     {
       label: 'Newsletter Subscribers',
       value: dashboardStats.subscribers,
       note: 'Registered newsletter subscribers',
       icon: Mail,
+      permission: 'newsletter.view',
     },
     {
       label: 'Newsletter Campaigns',
       value: dashboardStats.campaigns,
       note: 'Created newsletter campaigns',
       icon: Newspaper,
+      permission: 'newsletter.view',
     },
     {
       label: 'Contact Messages',
       value: dashboardStats.messages,
       note: 'Website enquiries received',
       icon: Mail,
+      permission: 'messages.view',
     },
   ];
+
+  const visibleStatistics = statistics.filter(
+    (stat) =>
+      isOwner ||
+      (stat.permission === 'owner' && isOwner) ||
+      (stat.permission !== 'owner' && hasPermission(stat.permission))
+  );
 
   // ==========================================
 
@@ -1385,6 +1424,19 @@ export default function AdminDashboard() {
 
         <div className="ag-dashboard-content">
 
+          {permissionsLoading ? (
+            <section className="ag-dashboard-panel ag-approval-state">
+              <Loader2 size={26} className="ag-approval-spinning" />
+              <p>Checking your dashboard permissions...</p>
+            </section>
+          ) : visibleNavigation.length === 0 ? (
+            <section className="ag-dashboard-panel ag-dashboard-placeholder">
+              <ShieldCheck size={30} />
+              <h3>No dashboard access assigned</h3>
+              <p>Your administrator account is active, but no dashboard permissions have been assigned. Contact the CMS owner.</p>
+            </section>
+          ) : (
+          <>
           {/* WELCOME SECTION */}
 
           <section className="ag-dashboard-welcome">
@@ -1623,7 +1675,7 @@ export default function AdminDashboard() {
                 )}
                 <div className="ag-dashboard-stat-grid">
 
-                  {statistics.map((stat) => {
+                  {visibleStatistics.map((stat) => {
 
                     const Icon = stat.icon;
 
@@ -1693,7 +1745,7 @@ export default function AdminDashboard() {
 
                   <div className="ag-dashboard-quick-links">
 
-                    {quickLinks.map((item) => {
+                    {visibleQuickLinks.map((item) => {
 
                       const Icon = item.icon;
 
@@ -1785,6 +1837,12 @@ export default function AdminDashboard() {
 
             </>
 
+          ) : !canAccess(navigation.find((item) => item.label === activeSection) || {}) ? (
+            <section className="ag-dashboard-panel ag-dashboard-placeholder">
+              <ShieldCheck size={30} />
+              <h3>Access restricted</h3>
+              <p>You do not have permission to access this section. Contact the CMS owner if you need access.</p>
+            </section>
           ) : (
 
             /* OTHER CMS MODULES */
@@ -1827,6 +1885,9 @@ export default function AdminDashboard() {
 
             </section>
 
+          )}
+
+          </>
           )}
 
           {/* FOOTER */}
