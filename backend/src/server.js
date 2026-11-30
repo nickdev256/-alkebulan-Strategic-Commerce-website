@@ -58,45 +58,49 @@ const allowedOrigins = [
   .map(normalizeOrigin)
   .filter(Boolean);
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) {
+      return callback(null, true);
+    }
 
-      const normalizedOrigin = normalizeOrigin(origin);
+    const normalizedOrigin = normalizeOrigin(origin);
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
 
-      console.error('Blocked CORS origin:', origin);
+    console.error('Blocked CORS origin:', origin);
 
-      return callback(
-        new Error(`Origin not allowed by CORS: ${origin}`)
-      );
-    },
+    return callback(
+      new Error(`Origin not allowed by CORS: ${origin}`)
+    );
+  },
 
-    credentials: true,
+  credentials: true,
 
-    methods: [
-      'GET',
-      'POST',
-      'PUT',
-      'PATCH',
-      'DELETE',
-      'OPTIONS',
-    ],
+  methods: [
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'OPTIONS',
+  ],
 
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-    ],
+  // Allow the headers used by the frontend.
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'Cache-Control',
+    'Pragma',
+  ],
 
-    optionsSuccessStatus: 204,
-  })
-);
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
 
 // ==========================================
 // REQUEST PARSING
@@ -125,7 +129,7 @@ const globalLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
-  // Exclude all administrator OTP endpoints
+  // Exclude administrator OTP endpoints
   // from the global API rate limiter.
   skip: (req) => {
     return req.path.startsWith('/admin/auth/otp/');
@@ -287,6 +291,7 @@ const server = app.listen(PORT, () => {
   console.log('Global API rate limiting: enabled');
   console.log('Admin OTP routes: excluded from global rate limiting');
   console.log('Public form rate limiting: enabled');
+  console.log('CORS: configured');
   console.log('==========================================');
 });
 
