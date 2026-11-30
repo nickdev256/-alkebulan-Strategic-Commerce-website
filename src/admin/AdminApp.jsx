@@ -10,11 +10,14 @@ import {
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
+// Authentication pages
 import AdminLogin from './pages/AdminLogin';
 import AdminRegister from './pages/AdminRegister';
 import ForgotPassword from './pages/ForgotPassword';
+import AdminResetPassword from './pages/AdminResetPassword';
 import AdminOtpVerification from './pages/AdminOtpVerification';
 
+// Dashboard pages
 import AdminDashboard from './pages/AdminDashboard';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 
@@ -26,6 +29,7 @@ const TITLES = {
   '/admin/login': 'Administrator Sign In',
   '/admin/register': 'Complete Administrator Registration',
   '/admin/forgot-password': 'Reset Password',
+  '/admin/reset-password': 'Create New Password',
   '/admin/verify-otp': 'Email Verification',
   '/admin/dashboard': 'Dashboard',
   '/admin/super-admin': 'Super Admin Dashboard',
@@ -39,8 +43,9 @@ function AdminMeta() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const page =
-      TITLES[pathname.replace(/\/+$/, '')] || 'Administration';
+    const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+
+    const page = TITLES[normalizedPath] || 'Administration';
 
     document.title = `${page} | Alkebulan Global CMS`;
 
@@ -74,7 +79,9 @@ export default function AdminApp() {
       <AdminMeta />
 
       <Routes>
-        {/* PUBLIC AUTHENTICATION ROUTES */}
+        {/* ==================================
+            PUBLIC AUTHENTICATION ROUTES
+        ================================== */}
 
         <Route
           path="login"
@@ -91,14 +98,21 @@ export default function AdminApp() {
           element={<ForgotPassword />}
         />
 
-        {/* EMAIL OTP VERIFICATION */}
+        {/* Password recovery completion page */}
+        <Route
+          path="reset-password"
+          element={<AdminResetPassword />}
+        />
 
+        {/* Existing administrator login OTP */}
         <Route
           path="verify-otp"
           element={<AdminOtpVerification />}
         />
 
-        {/* PROTECTED ADMIN DASHBOARDS */}
+        {/* ==================================
+            PROTECTED ADMIN DASHBOARDS
+        ================================== */}
 
         <Route element={<ProtectedRoute />}>
           <Route
@@ -112,16 +126,28 @@ export default function AdminApp() {
           />
         </Route>
 
-        {/* DEFAULT ROUTES */}
+        {/* ==================================
+            DEFAULT ROUTES
+        ================================== */}
 
         <Route
           index
-          element={<Navigate to="/admin/login" replace />}
+          element={
+            <Navigate
+              to="/admin/login"
+              replace
+            />
+          }
         />
 
         <Route
           path="*"
-          element={<Navigate to="/admin/login" replace />}
+          element={
+            <Navigate
+              to="/admin/login"
+              replace
+            />
+          }
         />
       </Routes>
     </AuthProvider>

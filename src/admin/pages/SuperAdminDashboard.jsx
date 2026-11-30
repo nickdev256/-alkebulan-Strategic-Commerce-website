@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useEffect,
@@ -27,6 +26,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Server,
   Settings,
   Shield,
   ShieldCheck,
@@ -67,6 +67,14 @@ const MODULES = [
   { id: 'settings', label: 'System Settings', icon: Settings },
   { id: 'database', label: 'Database & Backups', icon: Database },
   { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
+];
+
+// Sidebar grouping (presentation only)
+const MODULE_GROUPS = [
+  { label: 'Control', ids: ['overview', 'administrators', 'permissions'] },
+  { label: 'Website', ids: ['content', 'services', 'portfolio', 'team', 'media'] },
+  { label: 'Engagement', ids: ['messages', 'newsletter'] },
+  { label: 'System', ids: ['audit', 'security', 'settings', 'database', 'reports'] },
 ];
 
 const DATA_SOURCES = {
@@ -796,14 +804,84 @@ export default function SuperAdminDashboard() {
   // MAIN DASHBOARD
   // ==================================================
 
+  const activeModule = MODULES.find(item => item.id === activeTab);
+  const ActiveIcon = activeModule?.icon || LayoutDashboard;
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
+  const quickActions = [
+    { id: 'administrators', icon: UserPlus, title: 'Invite administrator', hint: 'Send an invitation' },
+    { id: 'permissions', icon: KeyRound, title: 'Edit permissions', hint: 'Control access levels' },
+    { id: 'newsletter', icon: Megaphone, title: 'Newsletter', hint: 'Subscribers & campaigns' },
+    { id: 'team', icon: Users, title: 'Team members', hint: 'View your team' },
+  ];
+
   return (
     <main className="super-admin-page">
+
+      {/* SIDEBAR */}
+
+      <aside className="sa-sidebar">
+        <div className="sa-brand">
+          <div className="sa-brand-mark">
+            <ShieldCheck size={22} />
+          </div>
+          <div>
+            <strong>ALKEBULAN</strong>
+            <small>Owner control centre</small>
+          </div>
+        </div>
+
+        <nav className="sa-tabs sa-full-navigation">
+          {MODULE_GROUPS.map(group => (
+            <React.Fragment key={group.label}>
+              <span className="sa-nav-label">{group.label}</span>
+
+              {group.ids.map(id => {
+                const module = MODULES.find(item => item.id === id);
+                const Icon = module.icon;
+
+                return (
+                  <button
+                    key={module.id}
+                    className={activeTab === module.id ? 'active' : ''}
+                    onClick={() => {
+                      setActiveTab(module.id);
+                      setError('');
+                      setNotice('');
+                      setSearch('');
+                    }}
+                  >
+                    <Icon size={16} />
+                    {module.label}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </nav>
+
+        <div className="sa-owner-card">
+          <div className="sa-avatar">
+            {(admin?.full_name || 'O').charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <strong>{admin?.full_name || 'System owner'}</strong>
+            <small>Owner</small>
+          </div>
+        </div>
+      </aside>
+
+      {/* HEADER */}
 
       <header className="sa-header">
         <div>
           <div className="sa-eyebrow">
-            <ShieldCheck size={15} />
-            ALKEBULAN OWNER CONTROL CENTRE
+            <ActiveIcon size={15} />
+            {activeModule?.label}
           </div>
 
           <h1>Super Admin Dashboard</h1>
@@ -815,37 +893,27 @@ export default function SuperAdminDashboard() {
           </p>
         </div>
 
-        <button
-          className="sa-refresh"
-          onClick={refreshAll}
-          disabled={loading}
-        >
-          <RefreshCw size={16} />
-          Refresh data
-        </button>
+        <div className="sa-header-meta">
+          <span className={`sa-chip ${backendHealth ? 'ok' : ''}`}>
+            <i className="sa-dot" />
+            {backendHealth ? 'Backend online' : 'Backend offline'}
+          </span>
+
+          <span className="sa-chip">
+            <Clock3 size={15} />
+            {today}
+          </span>
+
+          <button
+            className="sa-refresh"
+            onClick={refreshAll}
+            disabled={loading}
+          >
+            <RefreshCw size={16} className={loading ? 'sa-spin' : ''} />
+            Refresh data
+          </button>
+        </div>
       </header>
-
-      <nav className="sa-tabs sa-full-navigation">
-        {MODULES.map(module => {
-          const Icon = module.icon;
-
-          return (
-            <button
-              key={module.id}
-              className={activeTab === module.id ? 'active' : ''}
-              onClick={() => {
-                setActiveTab(module.id);
-                setError('');
-                setNotice('');
-                setSearch('');
-              }}
-            >
-              <Icon size={16} />
-              {module.label}
-            </button>
-          );
-        })}
-      </nav>
 
       {error && (
         <div className="sa-alert error" role="alert">
@@ -879,13 +947,34 @@ export default function SuperAdminDashboard() {
 
           <div className="sa-stat-grid">
             <StatCard icon={<Users />} label="Total administrators" value={stats.total} />
-            <StatCard icon={<Clock3 />} label="Pending approval" value={stats.pending} />
-            <StatCard icon={<UserCheck />} label="Approved" value={stats.approved} />
-            <StatCard icon={<UserX />} label="Rejected" value={stats.rejected} />
-            <StatCard icon={<Users />} label="Team members" value={stats.team} />
-            <StatCard icon={<Mail />} label="Newsletter subscribers" value={stats.subscribers} />
+            <StatCard icon={<Clock3 />} tone="amber" label="Pending approval" value={stats.pending} />
+            <StatCard icon={<UserCheck />} tone="green" label="Approved" value={stats.approved} />
+            <StatCard icon={<UserX />} tone="red" label="Rejected" value={stats.rejected} />
+            <StatCard icon={<Users />} tone="blue" label="Team members" value={stats.team} />
+            <StatCard icon={<Mail />} tone="blue" label="Newsletter subscribers" value={stats.subscribers} />
             <StatCard icon={<Megaphone />} label="Newsletter campaigns" value={stats.campaigns} />
-            <StatCard icon={<Check />} label="Published / sent campaigns" value={stats.publishedCampaigns} />
+            <StatCard icon={<Check />} tone="green" label="Published / sent campaigns" value={stats.publishedCampaigns} />
+          </div>
+
+          <div className="sa-quick-grid">
+            {quickActions.map(action => {
+              const Icon = action.icon;
+
+              return (
+                <button
+                  key={action.id}
+                  className="sa-quick"
+                  onClick={() => setActiveTab(action.id)}
+                >
+                  <Icon size={20} />
+                  <span>
+                    <strong>{action.title}</strong>
+                    <small>{action.hint}</small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </button>
+              );
+            })}
           </div>
 
           <div className="sa-panel">
@@ -919,12 +1008,26 @@ export default function SuperAdminDashboard() {
 
           <div className="sa-panel">
             <h3><Activity size={18} /> System connection</h3>
-            <p>
-              Backend: <strong>{backendHealth ? 'Connected' : 'Not connected'}</strong>
-            </p>
-            <p>
-              Database: <strong>{String(databaseHealth)}</strong>
-            </p>
+
+            <div className="sa-health-grid">
+              <div className="sa-health-item">
+                <Server size={22} />
+                <div>
+                  <span>Backend</span>
+                  <strong>{backendHealth ? 'Connected' : 'Not connected'}</strong>
+                </div>
+                <i className={`sa-dot ${backendHealth ? 'ok' : ''}`} />
+              </div>
+
+              <div className="sa-health-item">
+                <Database size={22} />
+                <div>
+                  <span>Database</span>
+                  <strong>{String(databaseHealth)}</strong>
+                </div>
+                <i className={`sa-dot ${backendHealth ? 'ok' : ''}`} />
+              </div>
+            </div>
           </div>
         </section>
       )}
@@ -1028,8 +1131,15 @@ export default function SuperAdminDashboard() {
                       return (
                         <tr key={id}>
                           <td>
-                            <strong>{displayName(item)}</strong>
-                            <small>{item.email || 'No email'}</small>
+                            <div className="sa-cell-identity">
+                              <div className="sa-avatar">
+                                {displayName(item).charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <strong>{displayName(item)}</strong>
+                                <small>{item.email || 'No email'}</small>
+                              </div>
+                            </div>
                           </td>
 
                           <td>
@@ -1078,6 +1188,7 @@ export default function SuperAdminDashboard() {
                                   setActiveTab('permissions');
                                 }}
                               >
+                                <KeyRound size={14} />
                                 Manage permissions
                               </button>
                             )}
@@ -1241,9 +1352,9 @@ export default function SuperAdminDashboard() {
           />
 
           <div className="sa-stat-grid">
-            <StatCard icon={<Mail />} label="Subscribers" value={stats.subscribers} />
+            <StatCard icon={<Mail />} tone="blue" label="Subscribers" value={stats.subscribers} />
             <StatCard icon={<Megaphone />} label="Campaigns" value={stats.campaigns} />
-            <StatCard icon={<Check />} label="Published / sent" value={stats.publishedCampaigns} />
+            <StatCard icon={<Check />} tone="green" label="Published / sent" value={stats.publishedCampaigns} />
           </div>
 
           <div className="sa-panel">
@@ -1281,20 +1392,32 @@ export default function SuperAdminDashboard() {
           <div className="sa-panel">
             <h3>Backend connection</h3>
 
-            <p>
-              Backend:
-              <strong>{backendHealth ? ' Connected' : ' Not connected'}</strong>
-            </p>
+            <div className="sa-health-grid">
+              <div className="sa-health-item">
+                <Server size={22} />
+                <div>
+                  <span>Backend</span>
+                  <strong>{backendHealth ? 'Connected' : 'Not connected'}</strong>
+                </div>
+                <i className={`sa-dot ${backendHealth ? 'ok' : ''}`} />
+              </div>
 
-            <p>
-              Database:
-              <strong> {String(databaseHealth)}</strong>
-            </p>
+              <div className="sa-health-item">
+                <Database size={22} />
+                <div>
+                  <span>Database</span>
+                  <strong>{String(databaseHealth)}</strong>
+                </div>
+                <i className={`sa-dot ${backendHealth ? 'ok' : ''}`} />
+              </div>
+            </div>
 
-            <button className="sa-primary-button" onClick={loadHealth}>
-              <RefreshCw size={16} />
-              Check connection
-            </button>
+            <p className="sa-muted">
+              <button className="sa-primary-button" onClick={loadHealth}>
+                <RefreshCw size={16} />
+                Check connection
+              </button>
+            </p>
           </div>
 
           <UnavailableFeature
@@ -1319,11 +1442,12 @@ export default function SuperAdminDashboard() {
       ].includes(activeTab) && (
         <section className="sa-content">
           <ModuleHeading
-            title={MODULES.find(item => item.id === activeTab)?.label}
+            title={activeModule?.label}
             description="Super Admin management section."
           />
 
           <UnavailableFeature
+            icon={ActiveIcon}
             title="Backend connection required"
             description="The exact backend endpoint and response structure for this module have not yet been connected in this component. The section is ready for integration with your existing CMS routes."
           />
@@ -1338,9 +1462,9 @@ export default function SuperAdminDashboard() {
 // REUSABLE COMPONENTS
 // ==================================================
 
-function StatCard({ icon, label, value }) {
+function StatCard({ icon, label, value, tone = 'gold' }) {
   return (
-    <article className="sa-stat-card">
+    <article className={`sa-stat-card tone-${tone}`}>
       <div className="sa-stat-icon">{icon}</div>
       <span>{label}</span>
       <strong>{value ?? '—'}</strong>
@@ -1403,17 +1527,21 @@ function RecordList({ records }) {
     <div className="sa-panel sa-record-list">
       {records.map((record, index) => {
         const id = record.id || record.email || index;
+        const name =
+          record.full_name ||
+          record.name ||
+          record.title ||
+          record.email ||
+          `Record ${index + 1}`;
 
         return (
           <article className="sa-record-row" key={id}>
-            <div>
-              <strong>
-                {record.full_name ||
-                  record.name ||
-                  record.title ||
-                  record.email ||
-                  `Record ${index + 1}`}
-              </strong>
+            <div className="sa-avatar">
+              {String(name).charAt(0).toUpperCase()}
+            </div>
+
+            <div className="sa-admin-identity">
+              <strong>{name}</strong>
 
               <small>
                 {record.email ||
@@ -1436,10 +1564,11 @@ function RecordList({ records }) {
   );
 }
 
-function UnavailableFeature({ title, description }) {
+function UnavailableFeature({ title, description, icon: Icon = Database }) {
   return (
     <div className="sa-panel sa-unavailable">
-      <Database size={26} />
+      <Icon size={26} />
+      <span className="sa-unavailable-badge">Not connected yet</span>
       <h3>{title}</h3>
       <p>{description}</p>
     </div>

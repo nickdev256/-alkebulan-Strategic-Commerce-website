@@ -1,7 +1,8 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import './AdminOtpVerification.css';
 
 const AdminOtpVerification = () => {
   const navigate = useNavigate();
@@ -11,6 +12,8 @@ const AdminOtpVerification = () => {
     requestOtp,
     pendingOtpEmail,
     user,
+    admin,
+    loading: authLoading,
     otpVerified,
   } = useAuth();
 
@@ -20,19 +23,26 @@ const AdminOtpVerification = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Redirect if there is no authenticated user.
-  React.useEffect(() => {
+  // Wait for AuthContext to finish restoring the session.
+  useEffect(() => {
+    if (authLoading) return;
+
     if (!user) {
       navigate('/admin/login', { replace: true });
+      return;
     }
-  }, [user, navigate]);
 
-  // Redirect if this session is already verified.
-  React.useEffect(() => {
-    if (otpVerified) {
+    if (admin && admin.status !== 'approved') {
+      navigate('/admin/login', { replace: true });
+    }
+  }, [authLoading, user, admin, navigate]);
+
+  // Redirect only after successful OTP verification.
+  useEffect(() => {
+    if (otpVerified && admin?.status === 'approved') {
       navigate('/admin/dashboard', { replace: true });
     }
-  }, [otpVerified, navigate]);
+  }, [otpVerified, admin, navigate]);
 
   const handleOtpChange = (e) => {
     const value = e.target.value
@@ -60,12 +70,15 @@ const AdminOtpVerification = () => {
       const result = await verifyOtp(otp);
 
       if (!result?.success) {
-        setError(result?.message || 'Verification failed. Please try again.');
+        setError(
+          result?.message || 'Verification failed. Please try again.'
+        );
         return;
       }
 
       setMessage('Email verified successfully. Redirecting...');
 
+      // AuthContext will also redirect after updating otpVerified.
       navigate('/admin/dashboard', { replace: true });
 
     } catch (err) {
@@ -87,7 +100,9 @@ const AdminOtpVerification = () => {
       const result = await requestOtp();
 
       if (!result?.success) {
-        setError(result?.message || 'Could not resend the verification code.');
+        setError(
+          result?.message || 'Could not resend the verification code.'
+        );
         return;
       }
 
@@ -103,6 +118,17 @@ const AdminOtpVerification = () => {
     }
   };
 
+  // Do not render or redirect while authentication is being restored.
+  if (authLoading) {
+    return (
+      <div className="admin-otp-page">
+        <div className="admin-otp-card">
+          <p>Checking administrator session...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!user || otpVerified) {
     return null;
   }
@@ -113,7 +139,7 @@ const AdminOtpVerification = () => {
 
         <div className="otp-brand">
           <div className="otp-brand-icon">AG</div>
-          <h2>ALK​EBULAN GLOBAL</h2>
+          <h2>ALKEBULAN GLOBAL</h2>
           <p>ADMINISTRATOR PORTAL</p>
         </div>
 

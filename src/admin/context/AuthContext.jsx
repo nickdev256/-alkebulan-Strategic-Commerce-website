@@ -229,7 +229,6 @@ export function AuthProvider({ children }) {
       );
     }
 
-    // Verify the supplied OTP.
     const result = await adminApiRequest(
       '/api/admin/auth/otp/verify',
       session.access_token,
@@ -244,9 +243,6 @@ export function AuthProvider({ children }) {
     if (!result.success) {
       throw new Error('Email verification failed.');
     }
-
-    // The verification endpoint confirms the OTP.
-    // No additional status request is necessary here.
 
     // Recheck administrator approval.
     const adminProfile = await verifyAdmin(session.user);
@@ -286,8 +282,6 @@ export function AuthProvider({ children }) {
       throw new Error('Authentication token is missing.');
     }
 
-    // The access token identifies this particular JWT session
-    // for deduplication within this AuthProvider instance.
     const existingRequest = statusChecksRef.current.get(accessToken);
 
     if (existingRequest) {
@@ -300,7 +294,6 @@ export function AuthProvider({ children }) {
     )
       .then((result) => result.verified === true)
       .catch((error) => {
-        // Allow another attempt after a failed network request.
         statusChecksRef.current.delete(accessToken);
         throw error;
       });
@@ -332,7 +325,6 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    // A signed-in user is not automatically an administrator.
     setUser(session.user);
     setAdmin(null);
     setOtpVerified(false);
@@ -361,7 +353,7 @@ export function AuthProvider({ children }) {
 
       setPendingOtpEmail(session.user.email || '');
 
-      // Check OTP status once for this session.
+      // Check OTP status for this session.
       const verified = await checkOtpStatus(
         session.access_token
       );
@@ -402,9 +394,6 @@ export function AuthProvider({ children }) {
         setOtpVerified(false);
         setPermissions([]);
         setPermissionsError(error.message);
-
-        // Keep the authenticated user and email available
-        // so the user can retry OTP-related actions.
       }
     } finally {
       if (currentRequest === verificationRequestRef.current) {
@@ -438,10 +427,25 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // IMPORTANT:
-      // Do not independently check OTP status on SIGNED_IN.
-      // The login() function handles administrator validation
-      // and sends the OTP for a new login.
+      // Handle password recovery separately.
+      // A recovery session is not a normal admin login.
+      if (event === 'PASSWORD_RECOVERY') {
+        verificationRequestRef.current += 1;
+
+        setUser(session.user);
+        setAdmin(null);
+        setOtpVerified(false);
+        setPendingOtpEmail('');
+
+        setPermissions([]);
+        setPermissionsError(null);
+        setLoading(false);
+
+        return;
+      }
+
+      // New login: login() handles administrator
+      // validation and requests a fresh OTP.
       if (event === 'SIGNED_IN') {
         verificationRequestRef.current += 1;
 
@@ -456,8 +460,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // Restore sessions on page refresh and handle other
-      // authentication events.
+      // Restore sessions on refresh and handle other events.
       Promise.resolve().then(() => {
         if (mounted) {
           return handleAuthChange(session);
@@ -470,33 +473,35 @@ export function AuthProvider({ children }) {
     } = supabase.auth.onAuthStateChange(handleAuthEvent);
 
     // Restore an existing session on page refresh.
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted) return;
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (!mounted) return;
 
-      if (error) {
-        console.error('Session retrieval failed:', error);
+        if (error) {
+          console.error('Session retrieval failed:', error);
 
-        verificationRequestRef.current += 1;
+          verificationRequestRef.current += 1;
+          clearAuthState();
+          setLoading(false);
+
+          return;
+        }
+
+        // An authentication event has already started processing.
+        if (verificationRequestRef.current > 0) {
+          return;
+        }
+
+        handleAuthChange(data.session);
+      })
+      .catch((error) => {
+        if (!mounted) return;
+
+        console.error('Session restoration failed:', error);
+
         clearAuthState();
         setLoading(false);
-
-        return;
-      }
-
-      // An authentication event has already started processing.
-      if (verificationRequestRef.current > 0) {
-        return;
-      }
-
-      handleAuthChange(data.session);
-    }).catch((error) => {
-      if (!mounted) return;
-
-      console.error('Session restoration failed:', error);
-
-      clearAuthState();
-      setLoading(false);
-    });
+      });
 
     return () => {
       mounted = false;
@@ -511,7 +516,11 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const login = async (email, password) => {
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
+    if (!normalizedEmail || !password) {
+      throw new Error('Enter your email address and password.');
+    }
 
     setLoading(true);
     setOtpVerified(false);
@@ -573,7 +582,6 @@ export function AuthProvider({ children }) {
 
       approvedAdmin = true;
 
-      // Set the pending email before requesting the OTP.
       setPendingOtpEmail(
         data.user.email || normalizedEmail
       );
@@ -582,7 +590,7 @@ export function AuthProvider({ children }) {
       setOtpVerified(false);
       setPermissions([]);
 
-      // Request one fresh OTP for this login session.
+      // Request a fresh OTP for this login session.
       await requestOtp();
 
       return {
@@ -595,15 +603,10 @@ export function AuthProvider({ children }) {
       console.error('Administrator login failed:', error);
 
       if (!approvedAdmin) {
-        // Invalid or unapproved administrator:
-        // remove the Supabase session.
         await supabase.auth.signOut();
-
         clearAuthState();
       } else {
-        // The administrator is approved, but the OTP request
-        // may have failed due to rate limiting or email delivery.
-        // Keep the session so the OTP can be requested again.
+        // Preserve session if OTP delivery/request fails.
         setUser(authenticatedUser);
         setAdmin(null);
         setOtpVerified(false);
@@ -639,16 +642,23 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const resetPassword = async (email) => {
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email || '')
+      .trim()
+      .toLowerCase();
+
+    if (!normalizedEmail) {
+      throw new Error('Please enter your email address.');
+    }
 
     const { error } = await supabase.auth.resetPasswordForEmail(
       normalizedEmail,
       {
-        redirectTo: `${window.location.origin}/admin/forgot-password`,
+        redirectTo: `${window.location.origin}/admin/reset-password`,
       }
     );
 
     if (error) {
+      console.error('Password reset request failed:', error);
       throw new Error(error.message);
     }
 
@@ -660,9 +670,24 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const updatePassword = async (password) => {
-    if (!password || password.length < 8) {
+    if (
+      typeof password !== 'string' ||
+      password.length < 8
+    ) {
       throw new Error(
         'Your password must contain at least 8 characters.'
+      );
+    }
+
+    // Ensure the recovery/login session still exists.
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session) {
+      throw new Error(
+        'Your password recovery session has expired. Please request a new reset link.'
       );
     }
 
@@ -671,6 +696,7 @@ export function AuthProvider({ children }) {
     });
 
     if (error) {
+      console.error('Password update failed:', error);
       throw new Error(error.message);
     }
 

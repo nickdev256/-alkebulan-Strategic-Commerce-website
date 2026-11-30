@@ -15,27 +15,17 @@ export default function ProtectedRoute() {
 
   const location = useLocation();
 
-  // ==========================================
-  // WAIT FOR AUTHENTICATION CHECK
-  // ==========================================
-
   if (loading) {
     return (
       <div className="admin-auth-loading">
         <div className="admin-auth-loading__content">
           <div className="admin-auth-spinner" />
-
-          <h2>ALK​EBULAN GLOBAL</h2>
-
+          <h2>ALKEBULAN GLOBAL</h2>
           <p>Verifying administrator access...</p>
         </div>
       </div>
     );
   }
-
-  // ==========================================
-  // REQUIRE LOGIN
-  // ==========================================
 
   if (!user) {
     return (
@@ -47,10 +37,6 @@ export default function ProtectedRoute() {
     );
   }
 
-  // ==========================================
-  // REQUIRE EMAIL OTP VERIFICATION
-  // ==========================================
-
   if (!otpVerified) {
     return (
       <Navigate
@@ -61,42 +47,18 @@ export default function ProtectedRoute() {
     );
   }
 
-  // ==========================================
-  // REQUIRE ADMINISTRATOR PROFILE
-  // ==========================================
-
-  if (!admin) {
+  if (!admin || admin.id !== user.id) {
     return (
       <Navigate
         to="/admin/login"
         replace
         state={{
           from: location,
-          error: 'Your account is not authorised to access the CMS.',
+          error: 'Your administrator account could not be verified.',
         }}
       />
     );
   }
-
-  // ==========================================
-  // VERIFY PROFILE OWNERSHIP
-  // ==========================================
-
-  if (admin.id !== user.id) {
-    return (
-      <Navigate
-        to="/admin/login"
-        replace
-        state={{
-          error: 'Administrator authentication could not be confirmed.',
-        }}
-      />
-    );
-  }
-
-  // ==========================================
-  // REQUIRE APPROVED ADMINISTRATOR
-  // ==========================================
 
   if (admin.status !== 'approved') {
     return (
@@ -113,25 +75,22 @@ export default function ProtectedRoute() {
     );
   }
 
-  // ==========================================
-  // RESTRICT SUPER ADMIN DASHBOARD
-  // ==========================================
-
+  const isOwner = admin.role === 'owner';
   const isSuperAdminRoute =
     location.pathname.startsWith('/admin/super-admin');
 
-  if (isSuperAdminRoute && admin.role !== 'owner') {
-    return (
-      <Navigate
-        to="/admin/dashboard"
-        replace
-      />
-    );
+  const isAdminDashboardRoute =
+    location.pathname === '/admin/dashboard';
+
+  // Owners must use the Super Admin dashboard.
+  if (isOwner && isAdminDashboardRoute) {
+    return <Navigate to="/admin/super-admin" replace />;
   }
 
-  // ==========================================
-  // GRANT ACCESS
-  // ==========================================
+  // Ordinary administrators cannot access the Super Admin dashboard.
+  if (!isOwner && isSuperAdminRoute) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   return <Outlet />;
 }
