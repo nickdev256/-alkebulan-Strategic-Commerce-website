@@ -2,6 +2,10 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 
+// ==========================================
+// CONTROLLER IMPORTS
+// ==========================================
+
 import {
   registerAdministratorProfile,
   inviteAdministrator,
@@ -15,16 +19,24 @@ import {
 } from '../controllers/adminController.js';
 
 import {
+  requestAdminOtp,
+  verifyAdminOtp,
+  getAdminOtpStatus,
+} from '../controllers/adminOtpController.js';
+
+// ==========================================
+// MIDDLEWARE IMPORTS
+// ==========================================
+
+import {
   requireAdmin,
   requireOwner,
   requireAuthenticatedAdmin,
 } from '../middleware/requireAdmin.js';
 
-import {
-  requestAdminOtp,
-  verifyAdminOtp,
-  getAdminOtpStatus,
-} from '../controllers/adminOtpController.js';
+// ==========================================
+// ROUTER CONFIGURATION
+// ==========================================
 
 const router = express.Router();
 
@@ -44,8 +56,8 @@ const otpRequestLimiter = rateLimit({
   },
 });
 
-// Maximum 10 verification requests every 15 minutes.
-// The database also enforces a maximum of 5 incorrect attempts.
+// Maximum 10 OTP verification requests every 15 minutes.
+// The database separately enforces a maximum of 5 incorrect attempts.
 const otpVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -61,13 +73,27 @@ const otpVerifyLimiter = rateLimit({
 // ADMIN REGISTRATION
 // ==========================================
 
-router.post('/register', registerAdministratorProfile);
+// Register an administrator profile.
+// The controller must enforce the appropriate invitation/approval rules.
+router.post(
+  '/register',
+  registerAdministratorProfile
+);
 
 // ==========================================
 // ADMIN EMAIL OTP AUTHENTICATION
-// These endpoints must remain accessible before OTP verification.
-// They still require a valid Supabase login and approved admin.
 // ==========================================
+//
+// These endpoints must remain BEFORE requireAdmin.
+//
+// They require a valid Supabase login and an approved
+// administrator account, but do not require OTP yet.
+//
+// Flow:
+// 1. Request a login OTP.
+// 2. Verify the six-digit OTP.
+// 3. Check OTP verification status for this session.
+//
 
 router.post(
   '/auth/otp/request',
@@ -90,44 +116,98 @@ router.get(
 );
 
 // ==========================================
-// ALL ROUTES BELOW THIS POINT REQUIRE:
-// 1. Valid Supabase authentication
-// 2. Approved administrator account
-// 3. Verified OTP for the current login session
+// AUTHENTICATED ADMINISTRATOR ROUTES
 // ==========================================
+//
+// Every route below this point requires:
+// 1. Valid Supabase authentication.
+// 2. An approved administrator account.
+// 3. OTP verification for the current login session.
+//
 
 router.use(requireAdmin);
 
 // ==========================================
-// APPROVED ADMINISTRATOR ROUTES
+// ADMINISTRATOR PERMISSIONS
 // ==========================================
 
-router.get('/permissions/me', getMyPermissions);
+// Get the current administrator's permissions.
+router.get(
+  '/permissions/me',
+  getMyPermissions
+);
 
 // ==========================================
 // OWNER-ONLY ROUTES
 // ==========================================
+//
+// Every route below this point additionally requires
+// the administrator to have the owner role.
+//
 
 router.use(requireOwner);
 
-router.get('/users', getAdministrators);
+// Get all administrators.
+router.get(
+  '/users',
+  getAdministrators
+);
 
+// Get a specific administrator's permissions.
 router.get(
   '/users/:id/permissions',
   getAdministratorPermissions
 );
 
+// Update a specific administrator's permissions.
 router.put(
   '/users/:id/permissions',
   updateAdministratorPermissions
 );
 
-router.post('/invitations', inviteAdministrator);
+// Invite a new administrator.
+router.post(
+  '/invitations',
+  inviteAdministrator
+);
 
-router.get('/pending', getPendingAdministrators);
+// Get administrators awaiting approval.
+router.get(
+  '/pending',
+  getPendingAdministrators
+);
 
-router.patch('/:id/approve', approveAdministrator);
+// Approve an administrator.
+router.patch(
+  '/:id/approve',
+  approveAdministrator
+);
 
-router.patch('/:id/reject', rejectAdministrator);
+// Reject an administrator.
+router.patch(
+  '/:id/reject',
+  rejectAdministrator
+);
+
+// ==========================================
+// ROUTE REGISTRATION CONFIRMATION
+// ==========================================
+
+console.log('==========================================');
+console.log('ADMIN ROUTES REGISTERED');
+console.log('==========================================');
+console.log('POST /api/admin/register');
+console.log('POST /api/admin/auth/otp/request');
+console.log('POST /api/admin/auth/otp/verify');
+console.log('GET  /api/admin/auth/otp/status');
+console.log('GET  /api/admin/permissions/me');
+console.log('GET  /api/admin/users');
+console.log('GET  /api/admin/users/:id/permissions');
+console.log('PUT  /api/admin/users/:id/permissions');
+console.log('POST /api/admin/invitations');
+console.log('GET  /api/admin/pending');
+console.log('PATCH /api/admin/:id/approve');
+console.log('PATCH /api/admin/:id/reject');
+console.log('==========================================');
 
 export default router;
