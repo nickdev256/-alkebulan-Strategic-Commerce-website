@@ -42,9 +42,10 @@ const adminApiRequest = async (endpoint, accessToken, options = {}) => {
     throw new Error('The server returned an invalid response.');
   }
 
-  if (!response.ok || !result.success) {
+  if (!response.ok || !result?.success) {
     throw new Error(
-      result.message || `Request failed with status ${response.status}.`
+      result?.message ||
+      `Request failed with status ${response.status}.`
     );
   }
 
@@ -67,10 +68,7 @@ export function AuthProvider({ children }) {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState(null);
 
-  // Prevent outdated authentication requests from updating state.
   const verificationRequestRef = useRef(0);
-
-  // Avoid duplicate OTP status requests for the same access token.
   const statusChecksRef = useRef(new Map());
 
   // ==========================================
@@ -117,10 +115,15 @@ export function AuthProvider({ children }) {
       return null;
     }
 
-    if (
-      data.email?.trim().toLowerCase() !==
-      authUser.email?.trim().toLowerCase()
-    ) {
+    const profileEmail = String(data.email || '')
+      .trim()
+      .toLowerCase();
+
+    const authEmail = String(authUser.email || '')
+      .trim()
+      .toLowerCase();
+
+    if (!profileEmail || profileEmail !== authEmail) {
       return null;
     }
 
@@ -129,7 +132,6 @@ export function AuthProvider({ children }) {
 
   // ==========================================
   // FETCH ADMINISTRATOR PERMISSIONS
-  // Only called after OTP verification.
   // ==========================================
 
   const fetchPermissions = useCallback(async (accessToken, role) => {
@@ -240,11 +242,10 @@ export function AuthProvider({ children }) {
       }
     );
 
-    if (!result.success) {
+    if (!result?.success) {
       throw new Error('Email verification failed.');
     }
 
-    // Recheck administrator approval.
     const adminProfile = await verifyAdmin(session.user);
 
     if (!adminProfile || adminProfile.status !== 'approved') {
@@ -253,13 +254,11 @@ export function AuthProvider({ children }) {
       );
     }
 
-    // Load permissions only after OTP verification.
     await fetchPermissions(
       session.access_token,
       adminProfile.role
     );
 
-    // Grant administrator access.
     setUser(session.user);
     setAdmin(adminProfile);
     setOtpVerified(true);
@@ -274,7 +273,6 @@ export function AuthProvider({ children }) {
 
   // ==========================================
   // CHECK OTP STATUS
-  // Deduplicates requests for the same session.
   // ==========================================
 
   const checkOtpStatus = useCallback(async (accessToken) => {
@@ -300,7 +298,6 @@ export function AuthProvider({ children }) {
 
     statusChecksRef.current.set(accessToken, statusRequest);
 
-    // Prevent the cache from growing indefinitely.
     if (statusChecksRef.current.size > 20) {
       const oldestKey = statusChecksRef.current.keys().next().value;
 
@@ -334,7 +331,6 @@ export function AuthProvider({ children }) {
     setPermissionsError(null);
 
     try {
-      // First check the administrator profile.
       const adminProfile = await verifyAdmin(session.user);
 
       if (currentRequest !== verificationRequestRef.current) {
@@ -353,7 +349,6 @@ export function AuthProvider({ children }) {
 
       setPendingOtpEmail(session.user.email || '');
 
-      // Check OTP status for this session.
       const verified = await checkOtpStatus(
         session.access_token
       );
@@ -369,7 +364,6 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // Restore permissions only for verified sessions.
       await fetchPermissions(
         session.access_token,
         adminProfile.role
@@ -417,7 +411,7 @@ export function AuthProvider({ children }) {
     const handleAuthEvent = (event, session) => {
       if (!mounted) return;
 
-      // Handle logout.
+      // Logout
       if (event === 'SIGNED_OUT' || !session?.user) {
         verificationRequestRef.current += 1;
 
@@ -427,8 +421,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // Handle password recovery separately.
-      // A recovery session is not a normal admin login.
+      // Password recovery must not trigger admin OTP.
       if (event === 'PASSWORD_RECOVERY') {
         verificationRequestRef.current += 1;
 
@@ -444,8 +437,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // New login: login() handles administrator
-      // validation and requests a fresh OTP.
+      // New login: login() requests the OTP separately.
       if (event === 'SIGNED_IN') {
         verificationRequestRef.current += 1;
 
@@ -456,11 +448,12 @@ export function AuthProvider({ children }) {
 
         setPermissions([]);
         setPermissionsError(null);
+        setLoading(false);
 
         return;
       }
 
-      // Restore sessions on refresh and handle other events.
+      // Restore sessions and handle token refreshes.
       Promise.resolve().then(() => {
         if (mounted) {
           return handleAuthChange(session);
@@ -472,19 +465,14 @@ export function AuthProvider({ children }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(handleAuthEvent);
 
-    // Restore an existing session on page refresh.
-    supabase.auth.getSession()
-      .then(({ data, error }) => {
+    const restoreSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+
         if (!mounted) return;
 
         if (error) {
-          console.error('Session retrieval failed:', error);
-
-          verificationRequestRef.current += 1;
-          clearAuthState();
-          setLoading(false);
-
-          return;
+          throw error;
         }
 
         // An authentication event has already started processing.
@@ -492,16 +480,20 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        handleAuthChange(data.session);
-      })
-      .catch((error) => {
+        await handleAuthChange(data.session);
+
+      } catch (error) {
         if (!mounted) return;
 
         console.error('Session restoration failed:', error);
 
+        verificationRequestRef.current += 1;
         clearAuthState();
         setLoading(false);
-      });
+      }
+    };
+
+    restoreSession();
 
     return () => {
       mounted = false;
@@ -516,9 +508,11 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const login = async (email, password) => {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const normalizedEmail = String(email || '')
+      .trim()
+      .toLowerCase();
 
-    if (!normalizedEmail || !password) {
+    if (!normalizedEmail || typeof password !== 'string' || !password) {
       throw new Error('Enter your email address and password.');
     }
 
@@ -550,10 +544,8 @@ export function AuthProvider({ children }) {
       }
 
       authenticatedUser = data.user;
-
       setUser(data.user);
 
-      // Check administrator profile and approval.
       const adminProfile = await verifyAdmin(data.user);
 
       if (!adminProfile) {
@@ -590,7 +582,6 @@ export function AuthProvider({ children }) {
       setOtpVerified(false);
       setPermissions([]);
 
-      // Request a fresh OTP for this login session.
       await requestOtp();
 
       return {
@@ -606,7 +597,6 @@ export function AuthProvider({ children }) {
         await supabase.auth.signOut();
         clearAuthState();
       } else {
-        // Preserve session if OTP delivery/request fails.
         setUser(authenticatedUser);
         setAdmin(null);
         setOtpVerified(false);
@@ -647,52 +637,68 @@ export function AuthProvider({ children }) {
       .toLowerCase();
 
     if (!normalizedEmail) {
-      throw new Error('Please enter your email address.');
+      throw new Error('Enter your email address.');
     }
 
-    const { error } = await supabase.auth.resetPasswordForEmail(
-      normalizedEmail,
-      {
-        redirectTo: `${window.location.origin}/admin/reset-password`,
-      }
-    );
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      throw new Error('Enter a valid email address.');
+    }
+
+    const redirectUrl =
+      `${window.location.origin}/admin/reset-password`;
+
+    const { data, error } =
+      await supabase.auth.resetPasswordForEmail(
+        normalizedEmail,
+        {
+          redirectTo: redirectUrl,
+        }
+      );
 
     if (error) {
       console.error('Password reset request failed:', error);
       throw new Error(error.message);
     }
 
-    return true;
+    return {
+      success: true,
+      data,
+    };
   };
 
   // ==========================================
   // UPDATE PASSWORD
   // ==========================================
 
-  const updatePassword = async (password) => {
+  const updatePassword = async (newPassword) => {
     if (
-      typeof password !== 'string' ||
-      password.length < 8
+      typeof newPassword !== 'string' ||
+      newPassword.length < 8
     ) {
       throw new Error(
         'Your password must contain at least 8 characters.'
       );
     }
 
-    // Ensure the recovery/login session still exists.
     const {
-      data: { session },
+      data: sessionData,
       error: sessionError,
     } = await supabase.auth.getSession();
 
-    if (sessionError || !session) {
+    if (sessionError) {
+      throw new Error(sessionError.message);
+    }
+
+    if (!sessionData?.session) {
       throw new Error(
         'Your password recovery session has expired. Please request a new reset link.'
       );
     }
 
     const { data, error } = await supabase.auth.updateUser({
-      password,
+      password: newPassword,
     });
 
     if (error) {
@@ -700,11 +706,11 @@ export function AuthProvider({ children }) {
       throw new Error(error.message);
     }
 
-    if (data.user) {
+    if (data?.user) {
       setUser(data.user);
     }
 
-    return data.user;
+    return data?.user;
   };
 
   // ==========================================
@@ -720,7 +726,7 @@ export function AuthProvider({ children }) {
   );
 
   const isOwner = Boolean(
-    isAdmin && admin.role === 'owner'
+    isAdmin && admin?.role === 'owner'
   );
 
   // ==========================================
@@ -736,7 +742,8 @@ export function AuthProvider({ children }) {
       return true;
     }
 
-    return permissions.includes(permission);
+    return Array.isArray(permissions) &&
+      permissions.includes(permission);
   }, [isAdmin, admin, permissions]);
 
   // ==========================================
