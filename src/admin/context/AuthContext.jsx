@@ -16,6 +16,8 @@ const API_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/$/, '');
 
+const REQUEST_TIMEOUT = 15000;
+
 // ==========================================
 // BACKEND REQUEST HELPER
 // ==========================================
@@ -25,31 +27,77 @@ const adminApiRequest = async (endpoint, accessToken, options = {}) => {
     throw new Error('Authentication token is missing.');
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-  let result;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    REQUEST_TIMEOUT
+  );
 
   try {
-    result = await response.json();
-  } catch {
-    throw new Error('The server returned an invalid response.');
-  }
+    // Prevent browser caching of authentication GET requests.
+    const isGet = !options.method || options.method.toUpperCase() === 'GET';
 
-  if (!response.ok || !result?.success) {
-    throw new Error(
-      result?.message ||
-      `Request failed with status ${response.status}.`
-    );
-  }
+    const separator = endpoint.includes('?') ? '&' : '?';
 
-  return result;
+    const requestUrl = isGet
+      ? `${API_URL}${endpoint}${separator}_=${Date.now()}`
+      : `${API_URL}${endpoint}`;
+
+    const response = await fetch(requestUrl, {
+      ...options,
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache',
+        ...options.headers,
+      },
+    });
+
+    if (response.status === 304) {
+      throw new Error(
+        'The server returned a cached response. Please retry.'
+      );
+    }
+
+    const responseText = response.status === 204
+      ? ''
+      : await response.text();
+
+    let result = null;
+
+    if (responseText) {
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          'The server returned an invalid response.'
+        );
+      }
+    }
+
+    if (!response.ok || !result?.success) {
+      throw new Error(
+        result?.message ||
+        `Request failed with status ${response.status}.`
+      );
+    }
+
+    return result;
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error(
+        'The administrator server took too long to respond. Please try again.'
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 };
 
 // ==========================================
@@ -68,7 +116,10 @@ export function AuthProvider({ children }) {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState(null);
 
+  // Tracks the newest authentication operation.
   const verificationRequestRef = useRef(0);
+
+  // Prevents duplicate OTP status requests for the same token.
   const statusChecksRef = useRef(new Map());
 
   // ==========================================
@@ -136,9 +187,6 @@ export function AuthProvider({ children }) {
 
   const fetchPermissions = useCallback(async (accessToken, role) => {
     if (!accessToken) {
-      setPermissions([]);
-      setPermissionsError('Authentication token is missing.');
-
       throw new Error('Authentication token is missing.');
     }
 
@@ -322,6 +370,8 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    setLoading(true);
+
     setUser(session.user);
     setAdmin(null);
     setOtpVerified(false);
@@ -337,10 +387,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      if (
-        !adminProfile ||
-        adminProfile.status !== 'approved'
-      ) {
+      if (!adminProfile || adminProfile.status !== 'approved') {
         setAdmin(null);
         setPendingOtpEmail('');
         setPermissions([]);
@@ -417,11 +464,10 @@ export function AuthProvider({ children }) {
 
         clearAuthState();
         setLoading(false);
-
         return;
       }
 
-      // Password recovery must not trigger admin OTP.
+      // Password recovery must not trigger administrator OTP.
       if (event === 'PASSWORD_RECOVERY') {
         verificationRequestRef.current += 1;
 
@@ -433,11 +479,10 @@ export function AuthProvider({ children }) {
         setPermissions([]);
         setPermissionsError(null);
         setLoading(false);
-
         return;
       }
 
-      // New login: login() requests the OTP separately.
+      // New login: login() handles administrator verification and OTP.
       if (event === 'SIGNED_IN') {
         verificationRequestRef.current += 1;
 
@@ -449,14 +494,19 @@ export function AuthProvider({ children }) {
         setPermissions([]);
         setPermissionsError(null);
         setLoading(false);
-
         return;
       }
 
-      // Restore sessions and handle token refreshes.
+      // Token refresh does not invalidate an already verified OTP.
+      if (event === 'TOKEN_REFRESHED') {
+        setUser(session.user);
+        return;
+      }
+
+      // Restore sessions and handle other authentication events.
       Promise.resolve().then(() => {
         if (mounted) {
-          return handleAuthChange(session);
+          handleAuthChange(session);
         }
       });
     };
@@ -515,6 +565,8 @@ export function AuthProvider({ children }) {
     if (!normalizedEmail || typeof password !== 'string' || !password) {
       throw new Error('Enter your email address and password.');
     }
+
+    verificationRequestRef.current += 1;
 
     setLoading(true);
     setOtpVerified(false);
@@ -618,6 +670,8 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const logout = async () => {
+    verificationRequestRef.current += 1;
+
     const { error } = await supabase.auth.signOut();
 
     if (error) {
@@ -625,6 +679,7 @@ export function AuthProvider({ children }) {
     }
 
     clearAuthState();
+    setLoading(false);
   };
 
   // ==========================================
