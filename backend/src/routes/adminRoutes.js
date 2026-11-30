@@ -52,34 +52,26 @@ router.post(
 // ADMIN EMAIL OTP AUTHENTICATION
 // ==========================================
 //
-// These routes must remain BEFORE router.use(requireAdmin).
+// Both Super Admin and Admin must:
+// 1. Authenticate through Supabase.
+// 2. Have an approved administrator profile.
+// 3. Complete email OTP verification.
 //
-// They require:
-// 1. Valid Supabase authentication.
-// 2. Approved administrator profile.
-//
-// They do not require OTP verification yet.
-//
-// OTP-specific Express rate limiters have been removed.
-// The database must continue enforcing OTP expiry,
-// one-time verification and maximum incorrect attempts.
+// OTP routes must remain BEFORE requireAdmin.
 //
 
-// Request a new OTP.
 router.post(
   '/auth/otp/request',
   requireAuthenticatedAdmin,
   requestAdminOtp
 );
 
-// Verify the OTP.
 router.post(
   '/auth/otp/verify',
   requireAuthenticatedAdmin,
   verifyAdminOtp
 );
 
-// Check OTP verification status.
 router.get(
   '/auth/otp/status',
   requireAuthenticatedAdmin,
@@ -90,42 +82,45 @@ router.get(
 // AUTHENTICATED ADMINISTRATOR ROUTES
 // ==========================================
 //
-// Every route below this point requires:
-// 1. Valid Supabase authentication.
-// 2. Approved administrator account.
-// 3. OTP verification for the current session.
+// Both Super Admin and Admin can access routes
+// below this point after completing OTP verification.
 //
 
 router.use(requireAdmin);
 
 // ==========================================
-// ADMINISTRATOR PERMISSIONS
+// DASHBOARD PERMISSIONS
 // ==========================================
 
+// Both roles can retrieve their own permissions.
 router.get(
   '/permissions/me',
   getMyPermissions
 );
 
 // ==========================================
-// OWNER-ONLY ROUTES
+// SUPER ADMIN ONLY
 // ==========================================
+//
+// Only Super Admin can access routes below.
+// Regular administrators are denied access.
+//
 
 router.use(requireOwner);
 
-// Get all administrators.
+// View all administrators.
 router.get(
   '/users',
   getAdministrators
 );
 
-// Get a specific administrator's permissions.
+// View a specific administrator's permissions.
 router.get(
   '/users/:id/permissions',
   getAdministratorPermissions
 );
 
-// Update administrator permissions.
+// Assign or update administrator permissions.
 router.put(
   '/users/:id/permissions',
   updateAdministratorPermissions
@@ -137,7 +132,7 @@ router.post(
   inviteAdministrator
 );
 
-// Get administrators awaiting approval.
+// View administrators awaiting approval.
 router.get(
   '/pending',
   getPendingAdministrators
@@ -162,18 +157,24 @@ router.patch(
 console.log('==========================================');
 console.log('ADMIN ROUTES REGISTERED');
 console.log('==========================================');
-console.log('POST /api/admin/register');
+
+console.log('AUTHENTICATION ROUTES');
 console.log('POST /api/admin/auth/otp/request');
 console.log('POST /api/admin/auth/otp/verify');
 console.log('GET  /api/admin/auth/otp/status');
+
+console.log('ADMIN AND SUPER ADMIN ROUTES');
 console.log('GET  /api/admin/permissions/me');
-console.log('GET  /api/admin/users');
-console.log('GET  /api/admin/users/:id/permissions');
-console.log('PUT  /api/admin/users/:id/permissions');
-console.log('POST /api/admin/invitations');
-console.log('GET  /api/admin/pending');
+
+console.log('SUPER ADMIN ONLY ROUTES');
+console.log('GET   /api/admin/users');
+console.log('GET   /api/admin/users/:id/permissions');
+console.log('PUT   /api/admin/users/:id/permissions');
+console.log('POST  /api/admin/invitations');
+console.log('GET   /api/admin/pending');
 console.log('PATCH /api/admin/:id/approve');
 console.log('PATCH /api/admin/:id/reject');
+
 console.log('==========================================');
 
 export default router;
