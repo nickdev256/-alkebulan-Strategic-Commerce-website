@@ -2,15 +2,15 @@
 import crypto from 'node:crypto';
 
 import { supabase } from '../config/supabase.js';
-import {
-  sendAdminLoginOtpEmail,
-} from '../services/emailService.js';
+import { sendAdminLoginOtpEmail } from '../services/emailService.js';
 
 const OTP_SECRET = process.env.ADMIN_OTP_SECRET;
 const OTP_LIFETIME_MS = 5 * 60 * 1000;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const ADMIN_ROLES = ['owner', 'admin', 'editor'];
 
 if (!OTP_SECRET || OTP_SECRET.length < 32) {
   throw new Error(
@@ -19,7 +19,7 @@ if (!OTP_SECRET || OTP_SECRET.length < 32) {
 }
 
 // ==========================================
-// GET AND VALIDATE SUPABASE SESSION ID
+// SESSION VALIDATION
 // ==========================================
 
 function getSessionId(token) {
@@ -27,7 +27,7 @@ function getSessionId(token) {
     const parts = token.split('.');
 
     if (parts.length !== 3) {
-      throw new Error('INVALID_SESSION');
+      throw new Error('Invalid token structure.');
     }
 
     const payload = JSON.parse(
@@ -40,7 +40,7 @@ function getSessionId(token) {
       typeof sessionId !== 'string' ||
       !UUID_PATTERN.test(sessionId)
     ) {
-      throw new Error('INVALID_SESSION');
+      throw new Error('Invalid session ID.');
     }
 
     return sessionId;
@@ -50,7 +50,7 @@ function getSessionId(token) {
 }
 
 // ==========================================
-// HASH OTP
+// OTP HASHING
 // ==========================================
 
 function hashOtp(userId, sessionId, otp) {
@@ -65,22 +65,26 @@ function hashOtp(userId, sessionId, otp) {
 // ==========================================
 
 async function authenticateApprovedAdmin(req) {
-  const header = req.headers.authorization || '';
+  const authorization = req.headers.authorization || '';
 
-  if (!header.startsWith('Bearer ')) {
+  if (!authorization.startsWith('Bearer ')) {
     throw new Error('AUTH_REQUIRED');
   }
 
-  const token = header.slice(7).trim();
+  const token = authorization.slice(7).trim();
 
   if (!token) {
     throw new Error('AUTH_REQUIRED');
   }
 
-  // Supabase verifies the access token.
   const { data, error } = await supabase.auth.getUser(token);
 
   if (error || !data?.user) {
+    console.error('Supabase authentication failed:', {
+      message: error?.message,
+      code: error?.code,
+    });
+
     throw new Error('INVALID_SESSION');
   }
 
@@ -94,24 +98,25 @@ async function authenticateApprovedAdmin(req) {
     .maybeSingle();
 
   if (adminError) {
-    console.error('Admin lookup failed:', adminError);
+    console.error('Admin lookup failed:', {
+      message: adminError.message,
+      code: adminError.code,
+      details: adminError.details,
+      hint: adminError.hint,
+    });
+
     throw new Error('ADMIN_LOOKUP_FAILED');
   }
 
-  if (!admin || admin.status !== 'approved') {
-    throw new Error('ADMIN_NOT_APPROVED');
-  }
-
   if (
-    !user.email ||
+    !admin ||
+    admin.status !== 'approved' ||
     !admin.email ||
-    user.email.trim().toLowerCase() !==
-      admin.email.trim().toLowerCase()
+    !user.email ||
+    admin.email.trim().toLowerCase() !==
+      user.email.trim().toLowerCase() ||
+    !ADMIN_ROLES.includes(admin.role)
   ) {
-    throw new Error('ADMIN_NOT_APPROVED');
-  }
-
-  if (!['owner', 'admin', 'editor'].includes(admin.role)) {
     throw new Error('ADMIN_NOT_APPROVED');
   }
 
@@ -123,7 +128,7 @@ async function authenticateApprovedAdmin(req) {
 }
 
 // ==========================================
-// MAP AUTHENTICATION ERRORS
+// AUTHENTICATION ERROR RESPONSES
 // ==========================================
 
 function getAuthenticationErrorResponse(error) {
@@ -132,7 +137,8 @@ function getAuthenticationErrorResponse(error) {
     case 'INVALID_SESSION':
       return {
         status: 401,
-        message: 'Your login session is invalid or has expired. Please sign in again.',
+        message:
+          'Your login session is invalid or has expired. Please sign in again.',
       };
 
     case 'ADMIN_NOT_APPROVED':
@@ -155,6 +161,15 @@ function getAuthenticationErrorResponse(error) {
   }
 }
 
+function logDatabaseError(label, error) {
+  console.error(label, {
+    message: error?.message,
+    code: error?.code,
+    details: error?.details,
+    hint: error?.hint,
+  });
+}
+
 // ==========================================
 // REQUEST ADMIN OTP
 // ==========================================
@@ -166,30 +181,37 @@ export async function requestAdminOtp(req, res) {
     const { user, sessionId } =
       await authenticateApprovedAdmin(req);
 
-    // Do not issue a new OTP after this session
-    // has already completed verification.
-    const { data: existingVerified, error: verifiedError } =
-      await supabase
-        .from('admin_login_otp')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('session_id', sessionId)
-        .not('verified_at', 'is', null)
-        .maybeSingle();
+    // Check whether this session is already verified.
+    const {
+      data: existingVerified,
+      error: verifiedError,
+    } = await supabase
+      .from('admin_login_otp')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('session_id', sessionId)
+      .not('verified_at', 'is', null)
+      .maybeSingle();
 
     if (verifiedError) {
-      throw verifiedError;
+      logDatabaseError(
+        'Existing OTP verification lookup failed:',
+        verifiedError
+      );
+
+      throw new Error('OTP_DATABASE_ERROR');
     }
 
     if (existingVerified) {
       return res.status(409).json({
         success: false,
         code: 'ALREADY_VERIFIED',
-        message: 'This login session has already been verified.',
+        message:
+          'This login session has already been verified.',
       });
     }
 
-    // Generate a cryptographically secure six-digit code.
+    // Generate a secure six-digit OTP.
     const otp = crypto.randomInt(100000, 1000000).toString();
 
     const expiresAt = new Date(
@@ -202,83 +224,101 @@ export async function requestAdminOtp(req, res) {
       otp
     );
 
-    // Replace the previous unverified challenge for this session.
-    // Requires the unique index from the SQL migration.
-    const { data: challenge, error: upsertError } =
-      await supabase
-        .from('admin_login_otp')
-        .upsert(
-          {
-            user_id: user.id,
-            session_id: sessionId,
-            otp_hash: otpHash,
-            expires_at: expiresAt,
-            attempts: 0,
-            verified_at: null,
-          },
-          {
-            onConflict: 'user_id,session_id',
-          }
-        )
-        .select('id')
-        .single();
+    // Store one OTP challenge per user and session.
+    const {
+      data: challenge,
+      error: upsertError,
+    } = await supabase
+      .from('admin_login_otp')
+      .upsert(
+        {
+          user_id: user.id,
+          session_id: sessionId,
+          otp_hash: otpHash,
+          expires_at: expiresAt,
+          attempts: 0,
+          verified_at: null,
+        },
+        {
+          onConflict: 'user_id,session_id',
+        }
+      )
+      .select('id')
+      .single();
 
     if (upsertError) {
-      throw upsertError;
+      logDatabaseError(
+        'OTP challenge creation failed:',
+        upsertError
+      );
+
+      throw new Error('OTP_DATABASE_ERROR');
+    }
+
+    if (!challenge?.id) {
+      throw new Error('OTP_CHALLENGE_CREATION_FAILED');
     }
 
     challengeId = challenge.id;
 
-    // Send the OTP to the registered administrator email.
+    // Deliver the OTP to the registered email address.
     try {
       await sendAdminLoginOtpEmail(user.email, otp);
     } catch (emailError) {
-      // Invalidate the challenge if delivery fails.
+      console.error('OTP email delivery failed:', {
+        message: emailError?.message,
+        name: emailError?.name,
+      });
+
       const { error: cleanupError } = await supabase
         .from('admin_login_otp')
         .delete()
         .eq('id', challengeId);
 
       if (cleanupError) {
-        console.error(
+        logDatabaseError(
           'Failed to remove undelivered OTP:',
           cleanupError
         );
       }
 
-      throw emailError;
+      return res.status(500).json({
+        success: false,
+        message:
+          'Unable to deliver your verification code. Please try again.',
+      });
     }
 
     return res.status(200).json({
       success: true,
-      message: 'A verification code has been sent to your email.',
+      message:
+        'A verification code has been sent to your email.',
       expiresIn: 300,
     });
-
   } catch (error) {
     console.error('OTP request failed:', error);
 
-    const response = getAuthenticationErrorResponse(error);
-
-    // Database and email failures should not be disguised
-    // as authentication failures.
     if (
-      ![
+      [
         'AUTH_REQUIRED',
         'INVALID_SESSION',
         'ADMIN_NOT_APPROVED',
         'ADMIN_LOOKUP_FAILED',
       ].includes(error.message)
     ) {
-      return res.status(500).json({
+      const response =
+        getAuthenticationErrorResponse(error);
+
+      return res.status(response.status).json({
         success: false,
-        message: 'Unable to send your verification code. Please try again later.',
+        message: response.message,
       });
     }
 
-    return res.status(response.status).json({
+    return res.status(500).json({
       success: false,
-      message: response.message,
+      message:
+        'Unable to send your verification code. Please try again later.',
     });
   }
 }
@@ -301,28 +341,46 @@ export async function verifyAdminOtp(req, res) {
       });
     }
 
-    // Calculate the submitted HMAC.
-    // The database function locks the challenge row and
-    // atomically checks attempts, expiry and verification.
     const suppliedHash = hashOtp(
       user.id,
       sessionId,
       otp
     );
 
-    const { data: verificationResult, error } =
-      await supabase.rpc('verify_admin_login_otp', {
-        p_user_id: user.id,
-        p_session_id: sessionId,
-        p_supplied_hash: suppliedHash,
-      });
+    // Atomically verify OTP using the Supabase RPC function.
+    const {
+      data: verificationResult,
+      error: verificationError,
+    } = await supabase.rpc('verify_admin_login_otp', {
+      p_user_id: user.id,
+      p_session_id: sessionId,
+      p_supplied_hash: suppliedHash,
+    });
 
-    if (error) {
-      console.error('OTP database verification failed:', error);
+    if (verificationError) {
+      logDatabaseError(
+        'OTP database verification failed:',
+        verificationError
+      );
 
       return res.status(500).json({
         success: false,
-        message: 'Unable to verify your code. Please try again.',
+        code: 'OTP_DATABASE_ERROR',
+        message:
+          'Unable to verify your code. Please try again.',
+      });
+    }
+
+    // Ensure the RPC returns an expected result.
+    if (typeof verificationResult !== 'string') {
+      console.error(
+        'Unexpected OTP RPC response type:',
+        typeof verificationResult
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: 'Unexpected verification response.',
       });
     }
 
@@ -330,37 +388,47 @@ export async function verifyAdminOtp(req, res) {
       case 'verified':
         return res.status(200).json({
           success: true,
+          verified: true,
           message: 'Administrator login verified.',
         });
 
       case 'already_verified':
         return res.status(409).json({
           success: false,
-          message: 'This verification code has already been used.',
+          code: 'ALREADY_VERIFIED',
+          message:
+            'This login session has already been verified.',
         });
 
       case 'incorrect':
         return res.status(400).json({
           success: false,
+          code: 'INCORRECT_OTP',
           message: 'Incorrect verification code.',
         });
 
       case 'locked':
         return res.status(429).json({
           success: false,
-          message: 'Too many incorrect attempts. Request a new code.',
+          code: 'OTP_LOCKED',
+          message:
+            'Too many incorrect attempts. Request a new code.',
         });
 
       case 'expired':
         return res.status(400).json({
           success: false,
-          message: 'Your code has expired. Request a new one.',
+          code: 'OTP_EXPIRED',
+          message:
+            'Your code has expired. Request a new one.',
         });
 
       case 'not_found':
         return res.status(400).json({
           success: false,
-          message: 'No verification code was found. Request a new one.',
+          code: 'OTP_NOT_FOUND',
+          message:
+            'No verification code was found. Request a new one.',
         });
 
       default:
@@ -374,11 +442,11 @@ export async function verifyAdminOtp(req, res) {
           message: 'Unexpected verification response.',
         });
     }
-
   } catch (error) {
     console.error('OTP verification failed:', error);
 
-    const response = getAuthenticationErrorResponse(error);
+    const response =
+      getAuthenticationErrorResponse(error);
 
     return res.status(response.status).json({
       success: false,
@@ -405,12 +473,16 @@ export async function getAdminOtpStatus(req, res) {
       .maybeSingle();
 
     if (error) {
-      console.error('OTP status lookup failed:', error);
+      logDatabaseError(
+        'OTP status lookup failed:',
+        error
+      );
 
       return res.status(500).json({
         success: false,
         verified: false,
-        message: 'Unable to check verification status.',
+        message:
+          'Unable to check verification status.',
       });
     }
 
@@ -418,11 +490,11 @@ export async function getAdminOtpStatus(req, res) {
       success: true,
       verified: Boolean(data?.verified_at),
     });
-
   } catch (error) {
     console.error('OTP status check failed:', error);
 
-    const response = getAuthenticationErrorResponse(error);
+    const response =
+      getAuthenticationErrorResponse(error);
 
     return res.status(response.status).json({
       success: false,
