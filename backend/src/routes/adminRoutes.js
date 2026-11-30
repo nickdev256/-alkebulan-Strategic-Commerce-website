@@ -1,5 +1,6 @@
 
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 
 import {
   registerAdministratorProfile,
@@ -16,76 +17,117 @@ import {
 import {
   requireAdmin,
   requireOwner,
+  requireAuthenticatedAdmin,
 } from '../middleware/requireAdmin.js';
+
+import {
+  requestAdminOtp,
+  verifyAdminOtp,
+  getAdminOtpStatus,
+} from '../controllers/adminOtpController.js';
 
 const router = express.Router();
 
 // ==========================================
-// PUBLIC ROUTES WITH CONTROLLER AUTHENTICATION
+// OTP RATE LIMITING
 // ==========================================
 
-// Registration requires a valid Supabase access token.
-// The controller verifies the token and confirmed email.
+// Maximum 3 OTP requests every 15 minutes.
+const otpRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many OTP requests. Please wait 15 minutes.',
+  },
+});
+
+// Maximum 10 verification requests every 15 minutes.
+// The database also enforces a maximum of 5 incorrect attempts.
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many verification requests. Please try again later.',
+  },
+});
+
+// ==========================================
+// ADMIN REGISTRATION
+// ==========================================
+
+router.post('/register', registerAdministratorProfile);
+
+// ==========================================
+// ADMIN EMAIL OTP AUTHENTICATION
+// These endpoints must remain accessible before OTP verification.
+// They still require a valid Supabase login and approved admin.
+// ==========================================
+
 router.post(
-  '/register',
-  registerAdministratorProfile
+  '/auth/otp/request',
+  otpRequestLimiter,
+  requireAuthenticatedAdmin,
+  requestAdminOtp
 );
 
-// Approved administrators can retrieve their own permissions.
-// Keep this BEFORE the owner-only middleware.
-router.get(
-  '/permissions/me',
-  requireAdmin,
-  getMyPermissions
+router.post(
+  '/auth/otp/verify',
+  otpVerifyLimiter,
+  requireAuthenticatedAdmin,
+  verifyAdminOtp
 );
+
+router.get(
+  '/auth/otp/status',
+  requireAuthenticatedAdmin,
+  getAdminOtpStatus
+);
+
+// ==========================================
+// ALL ROUTES BELOW THIS POINT REQUIRE:
+// 1. Valid Supabase authentication
+// 2. Approved administrator account
+// 3. Verified OTP for the current login session
+// ==========================================
+
+router.use(requireAdmin);
+
+// ==========================================
+// APPROVED ADMINISTRATOR ROUTES
+// ==========================================
+
+router.get('/permissions/me', getMyPermissions);
 
 // ==========================================
 // OWNER-ONLY ROUTES
-// All routes below require an approved Super Admin.
 // ==========================================
 
-router.use(requireAdmin, requireOwner);
+router.use(requireOwner);
 
-// Administrator listing
-router.get(
-  '/users',
-  getAdministrators
-);
+router.get('/users', getAdministrators);
 
-// Retrieve an administrator's permissions
 router.get(
   '/users/:id/permissions',
   getAdministratorPermissions
 );
 
-// Update an administrator's permissions
 router.put(
   '/users/:id/permissions',
   updateAdministratorPermissions
 );
 
-// Invite an administrator
-router.post(
-  '/invitations',
-  inviteAdministrator
-);
+router.post('/invitations', inviteAdministrator);
 
-// View pending administrator registrations
-router.get(
-  '/pending',
-  getPendingAdministrators
-);
+router.get('/pending', getPendingAdministrators);
 
-// Approve an administrator
-router.patch(
-  '/:id/approve',
-  approveAdministrator
-);
+router.patch('/:id/approve', approveAdministrator);
 
-// Reject an administrator
-router.patch(
-  '/:id/reject',
-  rejectAdministrator
-);
+router.patch('/:id/reject', rejectAdministrator);
 
 export default router;

@@ -16,7 +16,13 @@ import AuthLayout from '../components/AuthLayout';
 import './AdminLogin.css';
 
 export default function AdminLogin() {
-  const { login, loading, user, admin } = useAuth();
+  const {
+    login,
+    loading,
+    user,
+    admin,
+    otpVerified,
+  } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,31 +33,51 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Redirect according to administrator role.
+  // ==========================================
+  // REDIRECT AFTER AUTHENTICATION
+  // ==========================================
+
   useEffect(() => {
-    if (loading || !user || admin?.status !== 'approved') {
+    if (loading || !user) return;
+
+    // Password accepted, but OTP is not yet verified.
+    if (!otpVerified) {
+      navigate('/admin/verify-otp', { replace: true });
       return;
     }
 
-    // Owner always enters the Super Admin Dashboard.
+    if (!admin || admin.status !== 'approved') return;
+
+    // Owner enters Super Admin Dashboard.
     if (admin.role === 'owner') {
       navigate('/admin/super-admin', { replace: true });
       return;
     }
 
-    // Other approved administrators enter the normal dashboard.
     const requestedPath = location.state?.from?.pathname;
 
     const destination =
       requestedPath?.startsWith('/admin/') &&
       requestedPath !== '/admin/login' &&
+      requestedPath !== '/admin/verify-otp' &&
       requestedPath !== '/admin/super-admin'
         ? requestedPath
         : '/admin/dashboard';
 
     navigate(destination, { replace: true });
 
-  }, [loading, user, admin, navigate, location.state]);
+  }, [
+    loading,
+    user,
+    admin,
+    otpVerified,
+    navigate,
+    location.state,
+  ]);
+
+  // ==========================================
+  // LOGIN SUBMISSION
+  // ==========================================
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -65,7 +91,18 @@ export default function AdminLogin() {
     setSubmitting(true);
 
     try {
-      await login(email.trim().toLowerCase(), password);
+      const result = await login(
+        email.trim().toLowerCase(),
+        password
+      );
+
+      if (result?.requiresOtp) {
+        navigate('/admin/verify-otp', {
+          replace: true,
+          state: { email: result.user?.email || email },
+        });
+      }
+
     } catch (err) {
       setError(
         err.message ||
@@ -76,8 +113,8 @@ export default function AdminLogin() {
     }
   };
 
-  // Avoid displaying the login form while redirecting an approved user.
-  if (!loading && user && admin?.status === 'approved') {
+  // Do not display login while redirecting an authenticated user.
+  if (!loading && user) {
     return null;
   }
 

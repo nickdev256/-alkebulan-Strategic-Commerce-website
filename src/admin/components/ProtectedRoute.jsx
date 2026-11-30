@@ -1,22 +1,31 @@
 
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 
+import { useAuth } from '../context/AuthContext';
 import './ProtectedRoute.css';
 
 export default function ProtectedRoute() {
-  const { user, admin, loading } = useAuth();
+  const {
+    user,
+    admin,
+    loading,
+    otpVerified,
+  } = useAuth();
+
   const location = useLocation();
 
-  // Wait until Supabase and the admin profile have been checked.
+  // ==========================================
+  // WAIT FOR AUTHENTICATION CHECK
+  // ==========================================
+
   if (loading) {
     return (
       <div className="admin-auth-loading">
         <div className="admin-auth-loading__content">
           <div className="admin-auth-spinner" />
 
-          <h2>ALKEBULAN GLOBAL</h2>
+          <h2>ALK​EBULAN GLOBAL</h2>
 
           <p>Verifying administrator access...</p>
         </div>
@@ -24,7 +33,10 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Redirect users who are not logged in.
+  // ==========================================
+  // REQUIRE LOGIN
+  // ==========================================
+
   if (!user) {
     return (
       <Navigate
@@ -35,7 +47,24 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Redirect authenticated users without an admin profile.
+  // ==========================================
+  // REQUIRE EMAIL OTP VERIFICATION
+  // ==========================================
+
+  if (!otpVerified) {
+    return (
+      <Navigate
+        to="/admin/verify-otp"
+        replace
+        state={{ from: location }}
+      />
+    );
+  }
+
+  // ==========================================
+  // REQUIRE ADMINISTRATOR PROFILE
+  // ==========================================
+
   if (!admin) {
     return (
       <Navigate
@@ -49,7 +78,26 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Only approved administrators can access protected pages.
+  // ==========================================
+  // VERIFY PROFILE OWNERSHIP
+  // ==========================================
+
+  if (admin.id !== user.id) {
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{
+          error: 'Administrator authentication could not be confirmed.',
+        }}
+      />
+    );
+  }
+
+  // ==========================================
+  // REQUIRE APPROVED ADMINISTRATOR
+  // ==========================================
+
   if (admin.status !== 'approved') {
     return (
       <Navigate
@@ -65,7 +113,10 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Restrict the Super Admin Dashboard to the owner.
+  // ==========================================
+  // RESTRICT SUPER ADMIN DASHBOARD
+  // ==========================================
+
   const isSuperAdminRoute =
     location.pathname.startsWith('/admin/super-admin');
 
@@ -78,6 +129,9 @@ export default function ProtectedRoute() {
     );
   }
 
-  // Approved and authorised administrator.
+  // ==========================================
+  // GRANT ACCESS
+  // ==========================================
+
   return <Outlet />;
 }

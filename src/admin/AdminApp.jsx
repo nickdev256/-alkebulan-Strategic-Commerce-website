@@ -1,6 +1,11 @@
 
 import { useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -8,32 +13,40 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AdminLogin from './pages/AdminLogin';
 import AdminRegister from './pages/AdminRegister';
 import ForgotPassword from './pages/ForgotPassword';
+import AdminOtpVerification from './pages/AdminOtpVerification';
+
 import AdminDashboard from './pages/AdminDashboard';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 
-/*
- * The CMS is loaded independently when someone opens an /admin page,
- * so public visitors never download the admin code, Supabase or its icons.
- */
+// ==========================================
+// ADMIN PAGE TITLES
+// ==========================================
 
 const TITLES = {
   '/admin/login': 'Administrator Sign In',
   '/admin/register': 'Complete Administrator Registration',
   '/admin/forgot-password': 'Reset Password',
+  '/admin/verify-otp': 'Email Verification',
   '/admin/dashboard': 'Dashboard',
   '/admin/super-admin': 'Super Admin Dashboard',
 };
 
-// Browser-tab title for each admin page, and keep these pages out of search
-// engines.
+// ==========================================
+// ADMIN PAGE META
+// ==========================================
+
 function AdminMeta() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const page = TITLES[pathname.replace(/\/+$/, '')] || 'Administration';
+    const page =
+      TITLES[pathname.replace(/\/+$/, '')] || 'Administration';
+
     document.title = `${page} | Alkebulan Global CMS`;
 
-    let robots = document.head.querySelector('meta[name="robots"]');
+    let robots = document.head.querySelector(
+      'meta[name="robots"]'
+    );
 
     if (!robots) {
       robots = document.createElement('meta');
@@ -43,11 +56,17 @@ function AdminMeta() {
 
     robots.content = 'noindex, nofollow';
 
-    document.head.querySelector('link[rel="canonical"]')?.remove();
+    document.head
+      .querySelector('link[rel="canonical"]')
+      ?.remove();
   }, [pathname]);
 
   return null;
 }
+
+// ==========================================
+// ADMIN APPLICATION
+// ==========================================
 
 export default function AdminApp() {
   return (
@@ -55,14 +74,45 @@ export default function AdminApp() {
       <AdminMeta />
 
       <Routes>
-        <Route path="login" element={<AdminLogin />} />
-        <Route path="register" element={<AdminRegister />} />
-        <Route path="forgot-password" element={<ForgotPassword />} />
+        {/* PUBLIC AUTHENTICATION ROUTES */}
+
+        <Route
+          path="login"
+          element={<AdminLogin />}
+        />
+
+        <Route
+          path="register"
+          element={<AdminRegister />}
+        />
+
+        <Route
+          path="forgot-password"
+          element={<ForgotPassword />}
+        />
+
+        {/* EMAIL OTP VERIFICATION */}
+
+        <Route
+          path="verify-otp"
+          element={<AdminOtpVerification />}
+        />
+
+        {/* PROTECTED ADMIN DASHBOARDS */}
 
         <Route element={<ProtectedRoute />}>
-          <Route path="dashboard" element={<AdminDashboard />} />
-          <Route path="super-admin" element={<SuperAdminDashboard />} />
+          <Route
+            path="dashboard"
+            element={<AdminDashboard />}
+          />
+
+          <Route
+            path="super-admin"
+            element={<SuperAdminDashboard />}
+          />
         </Route>
+
+        {/* DEFAULT ROUTES */}
 
         <Route
           index
