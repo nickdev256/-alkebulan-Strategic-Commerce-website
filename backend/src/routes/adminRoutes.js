@@ -1,6 +1,5 @@
 
 import express from 'express';
-import rateLimit from 'express-rate-limit';
 
 // ==========================================
 // CONTROLLER IMPORTS
@@ -41,40 +40,9 @@ import {
 const router = express.Router();
 
 // ==========================================
-// OTP RATE LIMITING
-// ==========================================
-
-// Maximum 3 OTP requests every 15 minutes.
-const otpRequestLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many OTP requests. Please wait 15 minutes.',
-  },
-});
-
-// Maximum 10 OTP verification requests every 15 minutes.
-// The database separately enforces a maximum of 5 incorrect attempts.
-const otpVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many verification requests. Please try again later.',
-  },
-});
-
-// ==========================================
 // ADMIN REGISTRATION
 // ==========================================
 
-// Register an administrator profile.
-// The controller must enforce the appropriate invitation/approval rules.
 router.post(
   '/register',
   registerAdministratorProfile
@@ -84,31 +52,34 @@ router.post(
 // ADMIN EMAIL OTP AUTHENTICATION
 // ==========================================
 //
-// These endpoints must remain BEFORE requireAdmin.
+// These routes must remain BEFORE router.use(requireAdmin).
 //
-// They require a valid Supabase login and an approved
-// administrator account, but do not require OTP yet.
+// They require:
+// 1. Valid Supabase authentication.
+// 2. Approved administrator profile.
 //
-// Flow:
-// 1. Request a login OTP.
-// 2. Verify the six-digit OTP.
-// 3. Check OTP verification status for this session.
+// They do not require OTP verification yet.
+//
+// OTP-specific Express rate limiters have been removed.
+// The database must continue enforcing OTP expiry,
+// one-time verification and maximum incorrect attempts.
 //
 
+// Request a new OTP.
 router.post(
   '/auth/otp/request',
-  otpRequestLimiter,
   requireAuthenticatedAdmin,
   requestAdminOtp
 );
 
+// Verify the OTP.
 router.post(
   '/auth/otp/verify',
-  otpVerifyLimiter,
   requireAuthenticatedAdmin,
   verifyAdminOtp
 );
 
+// Check OTP verification status.
 router.get(
   '/auth/otp/status',
   requireAuthenticatedAdmin,
@@ -121,8 +92,8 @@ router.get(
 //
 // Every route below this point requires:
 // 1. Valid Supabase authentication.
-// 2. An approved administrator account.
-// 3. OTP verification for the current login session.
+// 2. Approved administrator account.
+// 3. OTP verification for the current session.
 //
 
 router.use(requireAdmin);
@@ -131,7 +102,6 @@ router.use(requireAdmin);
 // ADMINISTRATOR PERMISSIONS
 // ==========================================
 
-// Get the current administrator's permissions.
 router.get(
   '/permissions/me',
   getMyPermissions
@@ -140,10 +110,6 @@ router.get(
 // ==========================================
 // OWNER-ONLY ROUTES
 // ==========================================
-//
-// Every route below this point additionally requires
-// the administrator to have the owner role.
-//
 
 router.use(requireOwner);
 
@@ -159,7 +125,7 @@ router.get(
   getAdministratorPermissions
 );
 
-// Update a specific administrator's permissions.
+// Update administrator permissions.
 router.put(
   '/users/:id/permissions',
   updateAdministratorPermissions

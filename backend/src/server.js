@@ -13,7 +13,7 @@ import rateLimit from 'express-rate-limit';
 import contactRoutes from './routes/contactRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
-import teamRoutes from './routes/teamRoutes.js'; // NEW: Team management
+import teamRoutes from './routes/teamRoutes.js';
 
 // ==========================================
 // APP CONFIGURATION
@@ -44,7 +44,6 @@ app.use(helmet());
 
 const normalizeOrigin = (origin) => {
   if (!origin) return null;
-
   return origin.trim().replace(/\/+$/, '');
 };
 
@@ -126,6 +125,12 @@ const globalLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
+  // Exclude all administrator OTP endpoints
+  // from the global API rate limiter.
+  skip: (req) => {
+    return req.path.startsWith('/admin/auth/otp/');
+  },
+
   message: {
     success: false,
     message: 'Too many requests. Please try again later.',
@@ -148,18 +153,15 @@ app.get('/api/health', (req, res) => {
 });
 
 // ==========================================
-// PUBLIC FORM LIMITS
+// PUBLIC FORM RATE LIMITING
 // ==========================================
 
-// The contact and newsletter forms send an email to the address typed in,
-// so they get much tighter limits than the rest of the API. Without these,
-// a bot could use the forms to send emails from our domain to strangers.
 const formLimitMessage = {
   success: false,
   message: 'Too many submissions. Please try again later.',
 };
 
-// Per visitor: 5 submissions an hour.
+// Five submissions per IP per hour.
 const formLimitPerIp = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
@@ -168,23 +170,25 @@ const formLimitPerIp = rateLimit({
   message: formLimitMessage,
 });
 
-// Per email address: 3 a day, whichever IP the requests come from, so one
-// person's inbox can't be flooded from many machines.
+// Three submissions per email per day.
 const formLimitPerEmail = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
   limit: 3,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: formLimitMessage,
+
   keyGenerator: (req) =>
     `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+
   skip: (req) => !req.body?.email,
 });
 
-// Only the public form submissions are limited, not the newsletter's
-// admin and unsubscribe endpoints. app.post matches these exact paths
-// and then hands the request on to the routes below.
-app.post(['/api/contact', '/api/newsletter'], formLimitPerIp, formLimitPerEmail);
+// Apply public form limits.
+app.post(
+  ['/api/contact', '/api/newsletter'],
+  formLimitPerIp,
+  formLimitPerEmail
+);
 
 // ==========================================
 // CONTACT ROUTES
@@ -193,47 +197,20 @@ app.post(['/api/contact', '/api/newsletter'], formLimitPerIp, formLimitPerEmail)
 app.use('/api/contact', contactRoutes);
 
 // ==========================================
-// ALL NEWSLETTER ROUTES
+// NEWSLETTER ROUTES
 // ==========================================
-
-// PUBLIC NEWSLETTER ENDPOINTS:
-//
-// POST /api/newsletter
-// GET  /api/newsletter/unsubscribe
-// POST /api/newsletter/unsubscribe
-//
-// PROTECTED ADMIN ENDPOINTS:
-//
-// GET    /api/newsletter/admin/subscribers
-// PATCH  /api/newsletter/admin/subscribers/:id/unsubscribe
-// GET    /api/newsletter/admin/campaigns
-// GET    /api/newsletter/admin/campaigns/:id
-// POST   /api/newsletter/admin/campaigns
-// PUT    /api/newsletter/admin/campaigns/:id
-// POST   /api/newsletter/admin/campaigns/:id/publish
-// POST   /api/newsletter/admin/campaigns/:id/test
-// DELETE /api/newsletter/admin/campaigns/:id
-//
-// All newsletter endpoints are registered in
-// newsletterRoutes.js.
 
 app.use('/api/newsletter', newsletterRoutes);
 
 // ==========================================
-// ADMINISTRATOR MANAGEMENT
+// ADMINISTRATOR ROUTES
 // ==========================================
 
 app.use('/api/admin', adminRoutes);
 
 // ==========================================
-// TEAM MANAGEMENT - NEW
+// TEAM MANAGEMENT ROUTES
 // ==========================================
-
-// GET    /api/team
-// GET    /api/team/:id
-// POST   /api/team
-// PUT    /api/team/:id
-// DELETE /api/team/:id
 
 app.use('/api/team', teamRoutes);
 
@@ -306,7 +283,10 @@ const server = app.listen(PORT, () => {
   console.log('Contact routes: registered');
   console.log('Newsletter routes: registered');
   console.log('Administrator routes: registered');
-  console.log('Team management routes: registered'); // NEW
+  console.log('Team management routes: registered');
+  console.log('Global API rate limiting: enabled');
+  console.log('Admin OTP routes: excluded from global rate limiting');
+  console.log('Public form rate limiting: enabled');
   console.log('==========================================');
 });
 
