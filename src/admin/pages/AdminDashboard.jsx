@@ -479,6 +479,17 @@ export default function AdminDashboard() {
   );
 
   // ==========================================
+  // FILTER QUICK ACCESS LINKS BY PERMISSIONS
+  // ==========================================
+
+  const visibleQuickLinks = quickLinks.filter(
+    (item) =>
+      isOwner ||
+      (item.permission && hasPermission(item.permission)) ||
+      (item.managePermission && hasPermission(item.managePermission))
+  );
+
+  // ==========================================
 
   // CLOSE SIDEBAR WITH ESCAPE, LOCK PAGE SCROLL
 
