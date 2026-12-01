@@ -33,22 +33,38 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // Only allow dashboard redirection after a successful
+  // login attempt from this page.
+  const [redirectAfterLogin, setRedirectAfterLogin] = useState(false);
+
   // ==========================================
-  // REDIRECT AFTER AUTHENTICATION
+  // REDIRECT AFTER A SUCCESSFUL LOGIN
   // ==========================================
 
   useEffect(() => {
-    if (loading || !user) return;
+    // Do not redirect simply because a previous session exists.
+    if (!redirectAfterLogin || loading || !user) return;
 
-    // Password accepted, but OTP is not yet verified.
+    // Password accepted, OTP verification still required.
     if (!otpVerified) {
-      navigate('/admin/verify-otp', { replace: true });
+      navigate('/admin/verify-otp', {
+        replace: true,
+        state: { email: user.email || email },
+      });
       return;
     }
 
-    if (!admin || admin.status !== 'approved') return;
+    // Wait until administrator information is available.
+    if (!admin) return;
 
-    // Owner enters Super Admin Dashboard.
+    // Only approved administrators may proceed.
+    if (admin.status !== 'approved') {
+      setError('Your administrator account has not been approved.');
+      setRedirectAfterLogin(false);
+      return;
+    }
+
+    // Owner enters the Super Admin Dashboard.
     if (admin.role === 'owner') {
       navigate('/admin/super-admin', { replace: true });
       return;
@@ -67,12 +83,14 @@ export default function AdminLogin() {
     navigate(destination, { replace: true });
 
   }, [
+    redirectAfterLogin,
     loading,
     user,
     admin,
     otpVerified,
     navigate,
     location.state,
+    email,
   ]);
 
   // ==========================================
@@ -83,25 +101,33 @@ export default function AdminLogin() {
     event.preventDefault();
     setError('');
 
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
       setError('Please enter your email address and password.');
       return;
     }
 
     setSubmitting(true);
+    setRedirectAfterLogin(false);
 
     try {
-      const result = await login(
-        email.trim().toLowerCase(),
-        password
-      );
+      const result = await login(cleanEmail, password);
 
+      // Password accepted: continue to OTP verification.
       if (result?.requiresOtp) {
         navigate('/admin/verify-otp', {
           replace: true,
-          state: { email: result.user?.email || email },
+          state: {
+            email: result.user?.email || cleanEmail,
+          },
         });
+        return;
       }
+
+      // Allow the redirect effect to run only after this
+      // login attempt has completed successfully.
+      setRedirectAfterLogin(true);
 
     } catch (err) {
       setError(
@@ -112,11 +138,6 @@ export default function AdminLogin() {
       setSubmitting(false);
     }
   };
-
-  // Do not display login while redirecting an authenticated user.
-  if (!loading && user) {
-    return null;
-  }
 
   return (
     <AuthLayout>
@@ -172,11 +193,13 @@ export default function AdminLogin() {
                   type="email"
                   placeholder="admin@example.com"
                   value={email}
-                  onChange={(event) =>
-                    setEmail(event.target.value)
-                  }
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setError('');
+                  }}
                   autoComplete="username"
                   required
+                  disabled={submitting}
                 />
               </div>
             </div>
@@ -200,11 +223,13 @@ export default function AdminLogin() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={password}
-                  onChange={(event) =>
-                    setPassword(event.target.value)
-                  }
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError('');
+                  }}
                   autoComplete="current-password"
                   required
+                  disabled={submitting}
                 />
 
                 <button
@@ -229,7 +254,7 @@ export default function AdminLogin() {
             <button
               type="submit"
               className="ag-auth-submit"
-              disabled={submitting || loading}
+              disabled={submitting || !email.trim() || !password}
             >
               {submitting
                 ? 'Signing in...'

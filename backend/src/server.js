@@ -14,6 +14,7 @@ import contactRoutes from './routes/contactRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import teamRoutes from './routes/teamRoutes.js';
+import websiteContentRoutes from './routes/websiteContentRoutes.js';
 
 // ==========================================
 // APP CONFIGURATION
@@ -88,7 +89,6 @@ const corsOptions = {
     'OPTIONS',
   ],
 
-  // Allow the headers used by the frontend.
   allowedHeaders: [
     'Content-Type',
     'Authorization',
@@ -219,6 +219,21 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/team', teamRoutes);
 
 // ==========================================
+// WEBSITE CONTENT CMS ROUTES
+// ==========================================
+
+// Public website content:
+// GET    /api/content/public
+//
+// Administrator content management:
+// GET    /api/content/admin
+// PUT    /api/content/admin/:key
+// POST   /api/content/admin/:key/publish
+// POST   /api/content/admin/:key/unpublish
+
+app.use('/api/content', websiteContentRoutes);
+
+// ==========================================
 // UNKNOWN API ROUTES
 // ==========================================
 
@@ -281,17 +296,23 @@ const server = app.listen(PORT, () => {
   console.log('==========================================');
   console.log('ALKEBULAN GLOBAL API');
   console.log('==========================================');
+
   console.log(`Port: ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`Health: http://localhost:${PORT}/api/health`);
+
   console.log('Contact routes: registered');
   console.log('Newsletter routes: registered');
   console.log('Administrator routes: registered');
   console.log('Team management routes: registered');
+  console.log('Website content CMS routes: registered');
+
   console.log('Global API rate limiting: enabled');
   console.log('Admin OTP routes: excluded from global rate limiting');
   console.log('Public form rate limiting: enabled');
+
   console.log('CORS: configured');
+
   console.log('==========================================');
 });
 

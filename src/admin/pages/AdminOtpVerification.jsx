@@ -23,7 +23,7 @@ const AdminOtpVerification = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Wait for AuthContext to finish restoring the session.
+  // Redirect unauthenticated users.
   useEffect(() => {
     if (authLoading) return;
 
@@ -37,12 +37,23 @@ const AdminOtpVerification = () => {
     }
   }, [authLoading, user, admin, navigate]);
 
-  // Redirect only after successful OTP verification.
+  // Redirect after OTP verification succeeds.
   useEffect(() => {
-    if (otpVerified && admin?.status === 'approved') {
+    if (
+      !authLoading &&
+      user &&
+      admin?.status === 'approved' &&
+      otpVerified
+    ) {
       navigate('/admin/dashboard', { replace: true });
     }
-  }, [otpVerified, admin, navigate]);
+  }, [
+    authLoading,
+    user,
+    admin,
+    otpVerified,
+    navigate,
+  ]);
 
   const handleOtpChange = (e) => {
     const value = e.target.value
@@ -51,18 +62,21 @@ const AdminOtpVerification = () => {
 
     setOtp(value);
     setError('');
+    setMessage('');
   };
 
   const handleVerify = async (e) => {
     e.preventDefault();
 
-    setError('');
-    setMessage('');
+    if (loading || resending) return;
 
-    if (otp.length !== 6) {
+    if (!/^\d{6}$/.test(otp)) {
       setError('Please enter the complete six-digit code.');
       return;
     }
+
+    setError('');
+    setMessage('');
 
     try {
       setLoading(true);
@@ -71,19 +85,24 @@ const AdminOtpVerification = () => {
 
       if (!result?.success) {
         setError(
-          result?.message || 'Verification failed. Please try again.'
+          result?.message ||
+          'Verification failed. Please try again.'
         );
         return;
       }
 
-      setMessage('Email verified successfully. Redirecting...');
+      setOtp('');
+      setMessage(
+        'Email verified successfully. Redirecting...'
+      );
 
-      // AuthContext will also redirect after updating otpVerified.
-      navigate('/admin/dashboard', { replace: true });
-
+      // Navigation is handled by the redirect effect.
     } catch (err) {
+      console.error('OTP verification error:', err);
+
       setError(
-        err.message || 'Unable to verify your code. Please try again.'
+        err?.message ||
+        'Unable to verify your code. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -91,6 +110,8 @@ const AdminOtpVerification = () => {
   };
 
   const handleResend = async () => {
+    if (resending || loading) return;
+
     setError('');
     setMessage('');
 
@@ -101,24 +122,30 @@ const AdminOtpVerification = () => {
 
       if (!result?.success) {
         setError(
-          result?.message || 'Could not resend the verification code.'
+          result?.message ||
+          'Could not resend the verification code.'
         );
         return;
       }
 
       setOtp('');
-      setMessage('A new verification code has been sent to your email.');
 
+      setMessage(
+        'A new verification code has been sent to your email.'
+      );
     } catch (err) {
+      console.error('OTP resend error:', err);
+
       setError(
-        err.message || 'Unable to resend the code. Please try again.'
+        err?.message ||
+        'Unable to resend the code. Please try again.'
       );
     } finally {
       setResending(false);
     }
   };
 
-  // Do not render or redirect while authentication is being restored.
+  // Wait for session restoration.
   if (authLoading) {
     return (
       <div className="admin-otp-page">
@@ -129,6 +156,9 @@ const AdminOtpVerification = () => {
     );
   }
 
+  // IMPORTANT:
+  // admin can be null before OTP verification.
+  // Do not hide the OTP form just because admin is null.
   if (!user || otpVerified) {
     return null;
   }
@@ -139,7 +169,9 @@ const AdminOtpVerification = () => {
 
         <div className="otp-brand">
           <div className="otp-brand-icon">AG</div>
+
           <h2>ALKEBULAN GLOBAL</h2>
+
           <p>ADMINISTRATOR PORTAL</p>
         </div>
 
@@ -154,7 +186,13 @@ const AdminOtpVerification = () => {
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <rect
+              x="3"
+              y="5"
+              width="18"
+              height="14"
+              rx="2"
+            />
             <path d="m3 7 9 6 9-6" />
           </svg>
         </div>
@@ -162,12 +200,12 @@ const AdminOtpVerification = () => {
         <h1>Verify your email</h1>
 
         <p className="otp-description">
-          We've sent a six-digit verification code to your registered
-          administrator email address.
+          We've sent a six-digit verification code to your
+          registered administrator email address.
         </p>
 
         <div className="otp-email">
-          {pendingOtpEmail || user.email}
+          {pendingOtpEmail || user.email || 'Your registered email'}
         </div>
 
         <form onSubmit={handleVerify}>
@@ -184,7 +222,7 @@ const AdminOtpVerification = () => {
             value={otp}
             onChange={handleOtpChange}
             maxLength={6}
-            disabled={loading}
+            disabled={loading || resending}
             required
           />
 
@@ -193,13 +231,19 @@ const AdminOtpVerification = () => {
           </p>
 
           {error && (
-            <div className="otp-alert otp-error">
+            <div
+              className="otp-alert otp-error"
+              role="alert"
+            >
               {error}
             </div>
           )}
 
           {message && (
-            <div className="otp-alert otp-success">
+            <div
+              className="otp-alert otp-success"
+              role="status"
+            >
               {message}
             </div>
           )}
@@ -207,9 +251,15 @@ const AdminOtpVerification = () => {
           <button
             type="submit"
             className="otp-verify-button"
-            disabled={loading || otp.length !== 6}
+            disabled={
+              loading ||
+              resending ||
+              otp.length !== 6
+            }
           >
-            {loading ? 'Verifying...' : 'Verify and Continue'}
+            {loading
+              ? 'Verifying...'
+              : 'Verify and Continue'}
           </button>
         </form>
 
@@ -228,14 +278,17 @@ const AdminOtpVerification = () => {
         <button
           type="button"
           className="otp-back-button"
-          onClick={() => navigate('/admin/login')}
+          onClick={() =>
+            navigate('/admin/login', { replace: true })
+          }
         >
           Back to login
         </button>
 
         <div className="otp-security">
           <span>🔒</span>
-          Your administrator account is protected by email verification.
+          Your administrator account is protected by
+          email verification.
         </div>
 
       </div>

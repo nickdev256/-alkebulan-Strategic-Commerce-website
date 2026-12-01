@@ -62,6 +62,8 @@ import { supabase } from '../../lib/supabase';
 
 import Newsletter from '../components/Newsletter.jsx';
 
+import WebsiteContent from '../components/WebsiteContent.jsx';
+
 import TeamManagement from '../components/TeamManagement.jsx';
 
 import './AdminDashboard.css';
@@ -74,7 +76,7 @@ import './AdminDashboard.css';
 
 const API_URL = (
 
-  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '')
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000' : 'https://alkebulan-strategic-commerce-website.onrender.com')
 
 ).replace(/\/+$/, '');
 
@@ -432,7 +434,7 @@ export default function AdminDashboard() {
     if (firstAvailable) {
       setActiveSection(firstAvailable.label);
     }
-  }, [permissionsLoading, activeSection, canAccess, loadDashboardData]);
+  }, [permissionsLoading, activeSection, canAccess]);
 
   useEffect(() => {
     if (!permissionsLoading && activeSection === 'Overview' && canAccess(navigation[0])) {
@@ -1073,11 +1075,7 @@ export default function AdminDashboard() {
 
   // ==========================================
 
-  const visibleNavigation = navigation.filter(
-
-    (item) => !item.ownerOnly || isOwner
-
-  );
+  const visibleNavigation = navigation.filter((item) => canAccess(item));
 
   return (
 
@@ -1476,25 +1474,16 @@ export default function AdminDashboard() {
 
               <div className="ag-dashboard-welcome-actions">
 
-                <button
-
-                  type="button"
-
-                  className="ag-dashboard-welcome-primary"
-
-                  onClick={() =>
-
-                    handleNavigation('Website Content')
-
-                  }
-
-                >
-
-                  Edit website content
-
-                  <ArrowUpRight size={15} />
-
-                </button>
+                {canAccess(navigation.find((item) => item.label === 'Website Content')) && (
+                  <button
+                    type="button"
+                    className="ag-dashboard-welcome-primary"
+                    onClick={() => handleNavigation('Website Content')}
+                  >
+                    Edit website content
+                    <ArrowUpRight size={15} />
+                  </button>
+                )}
 
                 <a
 
@@ -1614,6 +1603,23 @@ export default function AdminDashboard() {
 
             renderUserApprovals()
 
+           ) : activeSection === 'Website Content' ? (
+            sessionLoading ? (
+              <div className="ag-dashboard-panel">
+                <p>Loading administrator session...</p>
+              </div>
+            ) : accessToken ? (
+              <WebsiteContent
+                accessToken={accessToken}
+                apiUrl={API_URL}
+                canManage={isOwner || hasPermission('website.manage')}
+              />
+            ) : (
+              <div className="ag-dashboard-panel">
+                <h3>Administrator session unavailable</h3>
+                <p>Your session could not be retrieved. Please sign out and sign in again before managing website content.</p>
+              </div>
+            )
            ) : activeSection === 'Team Members' ? (
             sessionLoading ? (
               <div className="ag-dashboard-panel">
@@ -1643,6 +1649,11 @@ export default function AdminDashboard() {
                 </p>
               </div>
             )
+            
+
+
+
+            
           ) : activeSection === 'Overview' ? (
 
             <>
