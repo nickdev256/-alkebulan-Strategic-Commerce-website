@@ -1,4 +1,3 @@
-
 import { supabase } from '../config/supabase.js';
 
 const REGISTRATION_REDIRECT =
@@ -27,6 +26,10 @@ const ALLOWED_ADMIN_PERMISSIONS = new Set([
   'newsletter.view',
   'newsletter.manage',
 
+  // Strategic Partners CMS permissions
+  'partners.view',
+  'partners.manage',
+
   'settings.manage',
 ]);
 
@@ -34,10 +37,11 @@ const ALLOWED_ADMIN_PERMISSIONS = new Set([
 // SHARED HELPERS
 // ==========================================
 
-const sendError = (res, status, message) => {
+const sendError = (res, status, message, extra = {}) => {
   return res.status(status).json({
     success: false,
     message,
+    ...extra,
   });
 };
 
@@ -230,7 +234,9 @@ export const registerAdministratorProfile = async (req, res) => {
     if (existingAdministrator) {
       const existingEmail = String(
         existingAdministrator.email || ''
-      ).trim().toLowerCase();
+      )
+        .trim()
+        .toLowerCase();
 
       // Ensure the verified Supabase account matches
       // the email on the administrator invitation.
@@ -353,7 +359,6 @@ export const registerAdministratorProfile = async (req, res) => {
         'Registration completed. Your account is awaiting owner approval.',
       administrator,
     });
-
   } catch (error) {
     return handleControllerError(
       res,
@@ -416,7 +421,6 @@ export const getMyPermissions = async (req, res) => {
         (item) => item.permission
       ),
     });
-
   } catch (error) {
     console.error(
       'Get administrator permissions error:',
@@ -595,7 +599,6 @@ export const inviteAdministrator = async (req, res) => {
       message: 'Administrator invitation sent successfully.',
       administrator,
     });
-
   } catch (error) {
     return handleControllerError(
       res,
@@ -632,7 +635,6 @@ export const getPendingAdministrators = async (req, res) => {
       administrators: administrators || [],
       count: administrators?.length || 0,
     });
-
   } catch (error) {
     return handleControllerError(
       res,
@@ -731,7 +733,6 @@ export const approveAdministrator = async (req, res) => {
       message: 'Administrator approved successfully.',
       administrator,
     });
-
   } catch (error) {
     return handleControllerError(
       res,
@@ -819,7 +820,6 @@ export const rejectAdministrator = async (req, res) => {
       message: 'Administrator request rejected successfully.',
       administrator,
     });
-
   } catch (error) {
     return handleControllerError(
       res,
@@ -827,9 +827,7 @@ export const rejectAdministrator = async (req, res) => {
       'Reject administrator error'
     );
   }
-};
-
-// ==========================================
+};// ==========================================
 // SUPER ADMIN: LIST ADMINISTRATORS
 // GET /api/admin/users
 // ==========================================
@@ -853,7 +851,6 @@ export const getAdministrators = async (req, res) => {
       administrators: administrators || [],
       count: administrators?.length || 0,
     });
-
   } catch (error) {
     console.error(
       'Get administrators error:',
@@ -939,7 +936,6 @@ export const getAdministratorPermissions = async (req, res) => {
         (record) => record.permission
       ),
     });
-
   } catch (error) {
     console.error(
       'Get administrator permissions error:',
@@ -967,6 +963,7 @@ export const updateAdministratorPermissions = async (req, res) => {
 
     const submittedPermissions = req.body?.permissions;
 
+    // Validate administrator ID.
     if (!administratorId) {
       return sendError(
         res,
@@ -975,6 +972,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Validate request body.
     if (
       !Array.isArray(submittedPermissions) ||
       submittedPermissions.some(
@@ -988,18 +986,31 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
-    // Remove duplicate permissions.
+    // Normalize permission names and remove duplicates.
     const permissions = [
-      ...new Set(submittedPermissions),
+      ...new Set(
+        submittedPermissions.map((permission) =>
+          permission.trim()
+        )
+      ),
     ];
+console.log('[PERMISSION CHECK]', {
+  partnersView: ALLOWED_ADMIN_PERMISSIONS.has('partners.view'),
+  partnersManage: ALLOWED_ADMIN_PERMISSIONS.has('partners.manage'),
+});
+    // Validate permissions against the supported allowlist.
+   const invalidPermissions = permissions.filter(
+  (permission) =>
+    !permission ||
+    !ALLOWED_ADMIN_PERMISSIONS.has(permission)
+);
 
-    // Validate submitted permissions.
-    const invalidPermissions = permissions.filter(
-      (permission) =>
-        !ALLOWED_ADMIN_PERMISSIONS.has(permission)
-    );
+    if (invalidPermissions.length > 0) {
+      console.error(
+        'Unrecognised administrator permissions:',
+        invalidPermissions
+      );
 
-    if (invalidPermissions.length) {
       return res.status(400).json({
         success: false,
         message: 'One or more permissions are not recognised.',
@@ -1017,7 +1028,14 @@ export const updateAdministratorPermissions = async (req, res) => {
       .eq('id', administratorId)
       .maybeSingle();
 
-    if (targetError) throw targetError;
+    if (targetError) {
+      console.error(
+        'Administrator lookup error:',
+        targetError
+      );
+
+      throw targetError;
+    }
 
     if (!target) {
       return sendError(
@@ -1036,6 +1054,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Only admin and editor accounts can receive permissions.
     if (!ALLOWED_ROLES.includes(target.role)) {
       return sendError(
         res,
@@ -1062,7 +1081,14 @@ export const updateAdministratorPermissions = async (req, res) => {
       .select('id, permission')
       .eq('user_id', administratorId);
 
-    if (readError) throw readError;
+    if (readError) {
+      console.error(
+        'Existing permissions lookup error:',
+        readError
+      );
+
+      throw readError;
+    }
 
     const current = currentRecords || [];
 
@@ -1072,7 +1098,7 @@ export const updateAdministratorPermissions = async (req, res) => {
 
     const requestedNames = new Set(permissions);
 
-    // Permissions to grant.
+    // Identify permissions to grant.
     const toInsert = permissions
       .filter(
         (permission) => !currentNames.has(permission)
@@ -1083,26 +1109,33 @@ export const updateAdministratorPermissions = async (req, res) => {
         granted_by: req.admin.id,
       }));
 
-    // Permissions to revoke.
+    // Identify permissions to revoke.
     const toDelete = current
       .filter(
         (record) => !requestedNames.has(record.permission)
       )
       .map((record) => record.id);
 
-    // Insert new permissions.
-    if (toInsert.length) {
+    // Insert newly granted permissions.
+    if (toInsert.length > 0) {
       const {
         error: insertError,
       } = await supabase
         .from('admin_permissions')
         .insert(toInsert);
 
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error(
+          'Permission insertion error:',
+          insertError
+        );
+
+        throw insertError;
+      }
     }
 
     // Delete revoked permissions.
-    if (toDelete.length) {
+    if (toDelete.length > 0) {
       const {
         error: deleteError,
       } = await supabase
@@ -1123,6 +1156,14 @@ export const updateAdministratorPermissions = async (req, res) => {
         );
       }
     }
+
+    console.log(
+      'Administrator permissions updated successfully:',
+      {
+        administratorId,
+        permissions,
+      }
+    );
 
     return res.status(200).json({
       success: true,
