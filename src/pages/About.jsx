@@ -81,7 +81,6 @@ const approach = [
 ];
 
 function CompanySnapshot() {
-  // Load team profiles from published Supabase records.
   const { ceo, advisors, cfLeads, techLeads } = usePublishedTeam();
 
   return (
@@ -99,9 +98,8 @@ function CompanySnapshot() {
             </p>
             <p>
               Alkebulan Global operates at the intersection of international
-              commerce,
-              institutional relationships, strategic investment, and
-              sustainable economic development.
+              commerce, institutional relationships, strategic investment,
+              and sustainable economic development.
             </p>
             <p>
               We work with governments, corporations, institutional buyers,
@@ -110,9 +108,7 @@ function CompanySnapshot() {
               partnerships, navigate complex markets, and advance initiatives
               toward execution.
             </p>
-            <p>
-              Our approach extends beyond introductions. We focus on:
-            </p>
+            <p>Our approach extends beyond introductions. We focus on:</p>
             <ul className="approach-chips">
               {approach.map((item) => (
                 <li key={item}>{item}</li>
@@ -223,7 +219,13 @@ function WhoWeAre() {
             <ul className="market-list">
               {priorityMarkets.map((market) => (
                 <li key={market.code}>
-                  <img src={`https://flagcdn.com/${market.code}.svg`} alt="" width="22" height="15" loading="lazy" />
+                  <img
+                    src={`https://flagcdn.com/${market.code}.svg`}
+                    alt=""
+                    width="22"
+                    height="15"
+                    loading="lazy"
+                  />
                   {market.country}
                 </li>
               ))}
@@ -286,9 +288,11 @@ const businessModel = [
   'Project enablement',
 ];
 
-// Partner organizations shown on Strategic Partners (Continental Founders is
-// featured on the Responsibility page instead).
-const strategicPartnerOrgs = partnerOrgs.filter((org) => org.name !== 'Continental Founders™');
+// Keep the hardcoded partner records as a fallback.
+// Continental Founders is featured on the Responsibility page instead.
+const strategicPartnerOrgs = partnerOrgs.filter(
+  (org) => org.name !== 'Continental Founders™'
+);
 
 function StrategicPartners() {
   return (
@@ -322,6 +326,7 @@ function StrategicPartners() {
         eyebrow="Partner Organizations"
         title="Working together across our ecosystem"
         intro="Alkebulan Global works alongside partner organizations that extend what we offer: across trade, construction and contracting, investment, energy, and technology."
+        page="partners"
         orgs={strategicPartnerOrgs}
       />
 
@@ -358,7 +363,6 @@ const keyQuestions = [
   'What must happen next to move toward execution?',
 ];
 
-// The roles Alkebulan Global plays for its partners.
 const roles = [
   { icon: 'link', title: 'Strategic connector' },
   { icon: 'target', title: 'Opportunity originator' },
@@ -446,8 +450,6 @@ function WhatSetsUsApart() {
 /* ---------- Our Team: leadership, team cards, organizational chart ---------- */
 
 function TeamCard({ person, onOpen }) {
-  // The whole card opens the profile: the "View profile" button stretches an
-  // invisible layer over the card, and the email link sits above that layer.
   return (
     <li className="team-card">
       <span className="team-card-photo">
@@ -469,7 +471,10 @@ function TeamCard({ person, onOpen }) {
           (person.email ? (
             <EmailButton name={person.name} email={person.email} />
           ) : (
-            <span className="team-card-email team-card-email--soon" title="Email address coming soon">
+            <span
+              className="team-card-email team-card-email--soon"
+              title="Email address coming soon"
+            >
               <Icon name="mail" size={18} />
             </span>
           ))}
@@ -478,8 +483,6 @@ function TeamCard({ person, onOpen }) {
   );
 }
 
-// Opens the visitor's mail app and also copies the address, so a tap always
-// does something: devices with no mail app set up ignore mailto links.
 function EmailButton({ name, email }) {
   const [copied, setCopied] = useState(false);
 
@@ -488,8 +491,6 @@ function EmailButton({ name, email }) {
     setTimeout(() => setCopied(false), 3000);
   };
 
-  // Older and locked-down browsers refuse the Clipboard API: copy through a
-  // hidden text field instead.
   const copyFallback = () => {
     const field = document.createElement('textarea');
     field.value = email;
@@ -530,8 +531,6 @@ function EmailButton({ name, email }) {
 function OurTeam() {
   const [profile, setProfile] = useState(null);
 
-  // Load the published team records from Supabase.
-  // The hook keeps the existing team data as a fallback during migration.
   const { ceo, advisors, cfLeads, techLeads } = usePublishedTeam();
 
   return (
@@ -597,21 +596,33 @@ function OurTeam() {
           <h3 className="team-group-title">Advisory &amp; Executive Team</h3>
           <ul className="team-grid">
             {advisors.map((person) => (
-              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
+              <TeamCard
+                key={person.id || person.name}
+                person={person}
+                onOpen={setProfile}
+              />
             ))}
           </ul>
 
           <h3 className="team-group-title">Technology Partner: Eth-Tech Solutions</h3>
           <ul className="team-grid">
             {techLeads.map((person) => (
-              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
+              <TeamCard
+                key={person.id || person.name}
+                person={person}
+                onOpen={setProfile}
+              />
             ))}
           </ul>
 
           <h3 className="team-group-title">Nonprofit Partner: Continental Founders</h3>
           <ul className="team-grid">
             {cfLeads.map((person) => (
-              <TeamCard key={person.id || person.name} person={person} onOpen={setProfile} />
+              <TeamCard
+                key={person.id || person.name}
+                person={person}
+                onOpen={setProfile}
+              />
             ))}
           </ul>
         </div>
@@ -633,8 +644,6 @@ const content = {
 };
 
 export default function About() {
-  // Read the sub-page from the address (/about/<page>), so it works whether
-  // the route passes it as a :slug parameter or lists the page directly.
   const { slug: param } = useParams();
   const { pathname } = useLocation();
   const slug = param ?? pathname.split('/')[2];

@@ -15,6 +15,7 @@ import newsletterRoutes from './routes/newsletterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import teamRoutes from './routes/teamRoutes.js';
 import websiteContentRoutes from './routes/websiteContentRoutes.js';
+import partnerRoutes from './routes/partnerRoutes.js';
 
 // ==========================================
 // APP CONFIGURATION
@@ -210,6 +211,17 @@ app.use('/api/newsletter', newsletterRoutes);
 // ADMINISTRATOR ROUTES
 // ==========================================
 
+// Includes administrator authentication,
+// permissions, dashboard and CMS management.
+//
+// Strategic Partners administration must be
+// registered inside adminRoutes.js:
+//
+// GET    /api/admin/partners
+// POST   /api/admin/partners
+// PUT    /api/admin/partners/:id
+// DELETE /api/admin/partners/:id
+
 app.use('/api/admin', adminRoutes);
 
 // ==========================================
@@ -222,16 +234,23 @@ app.use('/api/team', teamRoutes);
 // WEBSITE CONTENT CMS ROUTES
 // ==========================================
 
-// Public website content:
-// GET    /api/content/public
-//
-// Administrator content management:
-// GET    /api/content/admin
-// PUT    /api/content/admin/:key
-// POST   /api/content/admin/:key/publish
-// POST   /api/content/admin/:key/unpublish
-
 app.use('/api/content', websiteContentRoutes);
+
+// ==========================================
+// STRATEGIC PARTNERS PUBLIC ROUTES
+// ==========================================
+
+// Public published partners:
+//
+// GET /api/partners
+//
+// This route should return published partner
+// organisations for the public website.
+//
+// Administrator management remains under:
+// /api/admin/partners
+
+app.use('/api/partners', partnerRoutes);
 
 // ==========================================
 // UNKNOWN API ROUTES
@@ -306,6 +325,7 @@ const server = app.listen(PORT, () => {
   console.log('Administrator routes: registered');
   console.log('Team management routes: registered');
   console.log('Website content CMS routes: registered');
+  console.log('Strategic Partners public routes: registered');
 
   console.log('Global API rate limiting: enabled');
   console.log('Admin OTP routes: excluded from global rate limiting');

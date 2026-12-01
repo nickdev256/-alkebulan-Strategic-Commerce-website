@@ -46,6 +46,7 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import PartnerManagement from '../components/PartnerManagement.jsx';
 
 import './SuperAdminDashboard.css';
 
@@ -65,6 +66,7 @@ const MODULES = [
   { id: 'content', label: 'Website Content', icon: Globe },
   { id: 'services', label: 'Services', icon: BriefcaseBusiness },
   { id: 'portfolio', label: 'Portfolio', icon: FileText },
+  { id: 'partners', label: 'Strategic Partners', icon: Globe },
   { id: 'team', label: 'Team Management', icon: Users },
   { id: 'messages', label: 'Messages & Enquiries', icon: Mail },
   { id: 'newsletter', label: 'Newsletter', icon: Megaphone },
@@ -83,7 +85,7 @@ const MODULE_GROUPS = [
   },
   {
     label: 'WEBSITE MANAGEMENT',
-    ids: ['content', 'services', 'portfolio', 'team', 'media'],
+    ids: ['content', 'services', 'portfolio', 'partners', 'team', 'media'],
   },
   {
     label: 'COMMUNICATION',
@@ -135,6 +137,15 @@ const PERMISSION_GROUPS = [
     permissions: [
       { key: 'portfolio.view', label: 'View portfolio' },
       { key: 'portfolio.manage', label: 'Manage portfolio' },
+    ],
+  },
+  {
+    title: 'Strategic Partners',
+    description: 'Manage strategic partner organisations and publication settings.',
+    icon: Globe,
+    permissions: [
+      { key: 'partners.view', label: 'View strategic partners' },
+      { key: 'partners.manage', label: 'Manage strategic partners' },
     ],
   },
   {
@@ -395,6 +406,8 @@ export default function SuperAdminDashboard() {
 
   const [admins, setAdmins] = useState([]);
   const [team, setTeam] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [partnerAccessToken, setPartnerAccessToken] = useState('');
   const [subscribers, setSubscribers] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
 
@@ -462,6 +475,16 @@ export default function SuperAdminDashboard() {
     );
   }, [team, search]);
 
+  const filteredPartners = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return partners;
+    return partners.filter(item =>
+      `${item.name || ''} ${item.partner_type || ''} ${item.location || ''} ${item.domain || ''} ${item.tagline || ''}`
+        .toLowerCase()
+        .includes(term)
+    );
+  }, [partners, search]);
+
   const filteredSubscribers = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -488,6 +511,8 @@ export default function SuperAdminDashboard() {
     approved: admins.filter(item => item.status === 'approved').length,
     rejected: admins.filter(item => item.status === 'rejected').length,
     team: team.length,
+    partners: partners.length,
+    publishedPartners: partners.filter(item => item.is_published === true).length,
     subscribers: subscribers.length,
     campaigns: campaigns.length,
     publishedCampaigns: campaigns.filter(item =>
@@ -495,7 +520,7 @@ export default function SuperAdminDashboard() {
       item.status === 'published' ||
       item.status === 'sent'
     ).length,
-  }), [admins, team, subscribers, campaigns]);
+  }), [admins, team, partners, subscribers, campaigns]);
 
   const notifyError = useCallback(message => {
     setError(message || 'Something went wrong.');
@@ -559,6 +584,17 @@ export default function SuperAdminDashboard() {
     ]);
 
     setTeam(rows);
+    return rows;
+  }, []);
+
+  /* -------------------------------------------------------
+     LOAD STRATEGIC PARTNERS
+  ------------------------------------------------------- */
+
+  const loadPartners = useCallback(async () => {
+    const result = await apiRequest('/api/admin/partners');
+    const rows = extractRows(result, ['partners', 'organizations', 'items']);
+    setPartners(rows);
     return rows;
   }, []);
 
@@ -650,6 +686,7 @@ export default function SuperAdminDashboard() {
         const results = await Promise.allSettled([
           loadAdministrators(),
           loadTeam(),
+          loadPartners(),
           loadSubscribers(),
           loadCampaigns(),
           loadHealth(),
@@ -676,6 +713,7 @@ export default function SuperAdminDashboard() {
     isOwner,
     loadAdministrators,
     loadTeam,
+    loadPartners,
     loadSubscribers,
     loadCampaigns,
     loadHealth,
@@ -684,9 +722,15 @@ export default function SuperAdminDashboard() {
 
   useEffect(() => {
     if (authLoading || !isOwner) return;
-
     refreshAll();
   }, [authLoading, isOwner, refreshAll]);
+
+  useEffect(() => {
+    if (authLoading || !isOwner) return;
+    getAccessToken()
+      .then(setPartnerAccessToken)
+      .catch(() => setPartnerAccessToken(''));
+  }, [authLoading, isOwner]);
 
   /* -------------------------------------------------------
      LOAD ADMIN PERMISSIONS
@@ -1145,6 +1189,13 @@ export default function SuperAdminDashboard() {
               />
 
               <StatCard
+                icon={Globe}
+                label="Strategic partners"
+                value={stats.partners}
+                tone="blue"
+              />
+
+              <StatCard
                 icon={Mail}
                 label="Newsletter subscribers"
                 value={stats.subscribers}
@@ -1199,6 +1250,13 @@ export default function SuperAdminDashboard() {
                 title="Team members"
                 description="Review team records."
                 onClick={() => setActiveTab('team')}
+              />
+
+              <QuickAction
+                icon={Globe}
+                title="Strategic partners"
+                description="Manage partner organisations and publication settings."
+                onClick={() => setActiveTab('partners')}
               />
 
             </div>
@@ -1632,6 +1690,51 @@ export default function SuperAdminDashboard() {
 
             </div>
 
+          </section>
+        )}
+
+        {/* STRATEGIC PARTNERS */}
+
+        {activeTab === 'partners' && (
+          <section className="sa-content">
+            <SectionTitle
+              title="Strategic Partners"
+              description="Manage partner organisations, profiles, logos, publication settings and strategic alliance information."
+            />
+
+            <div className="sa-stat-grid sa-stat-grid-small">
+              <StatCard icon={Globe} label="Total partners" value={stats.partners} tone="blue" />
+              <StatCard icon={Eye} label="Published" value={stats.publishedPartners} tone="green" />
+              <StatCard icon={Clock3} label="Unpublished" value={stats.partners - stats.publishedPartners} tone="orange" />
+            </div>
+
+            <div className="sa-panel sa-partners-panel">
+              <div className="sa-table-heading">
+                <PanelTitle
+                  title="Partner organisations"
+                  subtitle="Create, edit, publish and manage strategic partner profiles."
+                />
+                <SearchBox value={search} onChange={setSearch} />
+              </div>
+
+              <div className="sa-partner-management-shell">
+                <PartnerManagement
+                  accessToken={partnerAccessToken}
+                  apiUrl={API_URL}
+                  canManage={Boolean(isOwner)}
+                  canView={Boolean(isOwner)}
+                />
+              </div>
+            </div>
+
+            <div className="sa-information-note">
+              <ShieldCheck size={19} />
+              <p>
+                Strategic partner records are managed through the protected partner API.
+                Published records can be consumed by the public website while unpublished
+                records remain available only inside administration.
+              </p>
+            </div>
           </section>
         )}
 

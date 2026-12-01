@@ -1,4 +1,3 @@
-
 import express from 'express';
 
 // ==========================================
@@ -23,6 +22,14 @@ import {
   getAdminOtpStatus,
 } from '../controllers/adminOtpController.js';
 
+// Strategic Partners CMS
+import {
+  getPartnerOrganizations,
+  createPartner,
+  updatePartner,
+  deletePartner,
+} from '../controllers/partnerController.js';
+
 // ==========================================
 // MIDDLEWARE IMPORTS
 // ==========================================
@@ -31,6 +38,7 @@ import {
   requireAdmin,
   requireOwner,
   requireAuthenticatedAdmin,
+  requirePermission,
 } from '../middleware/requireAdmin.js';
 
 // ==========================================
@@ -51,14 +59,13 @@ router.post(
 // ==========================================
 // ADMIN EMAIL OTP AUTHENTICATION
 // ==========================================
-//
+
 // Both Super Admin and Admin must:
 // 1. Authenticate through Supabase.
 // 2. Have an approved administrator profile.
 // 3. Complete email OTP verification.
-//
+
 // OTP routes must remain BEFORE requireAdmin.
-//
 
 router.post(
   '/auth/otp/request',
@@ -81,10 +88,9 @@ router.get(
 // ==========================================
 // AUTHENTICATED ADMINISTRATOR ROUTES
 // ==========================================
-//
-// Both Super Admin and Admin can access routes
-// below this point after completing OTP verification.
-//
+
+// Both roles can access routes below this point
+// after completing OTP verification.
 
 router.use(requireAdmin);
 
@@ -92,19 +98,57 @@ router.use(requireAdmin);
 // DASHBOARD PERMISSIONS
 // ==========================================
 
-// Both roles can retrieve their own permissions.
 router.get(
   '/permissions/me',
   getMyPermissions
 );
 
 // ==========================================
+// STRATEGIC PARTNERS CMS
+// ==========================================
+
+// partners.view:
+// - View partner records.
+//
+// partners.manage:
+// - Create partner records.
+// - Edit partner profiles.
+// - Publish and unpublish partners.
+// - Delete partner records.
+//
+// Super Admin access is automatically granted
+// by the existing requirePermission middleware.
+
+router.get(
+  '/partners',
+  requirePermission('partners.view'),
+  getPartnerOrganizations
+);
+
+router.post(
+  '/partners',
+  requirePermission('partners.manage'),
+  createPartner
+);
+
+router.put(
+  '/partners/:id',
+  requirePermission('partners.manage'),
+  updatePartner
+);
+
+router.delete(
+  '/partners/:id',
+  requirePermission('partners.manage'),
+  deletePartner
+);
+
+// ==========================================
 // SUPER ADMIN ONLY
 // ==========================================
-//
+
 // Only Super Admin can access routes below.
 // Regular administrators are denied access.
-//
 
 router.use(requireOwner);
 
@@ -165,6 +209,12 @@ console.log('GET  /api/admin/auth/otp/status');
 
 console.log('ADMIN AND SUPER ADMIN ROUTES');
 console.log('GET  /api/admin/permissions/me');
+
+console.log('STRATEGIC PARTNERS CMS ROUTES');
+console.log('GET    /api/admin/partners');
+console.log('POST   /api/admin/partners');
+console.log('PUT    /api/admin/partners/:id');
+console.log('DELETE /api/admin/partners/:id');
 
 console.log('SUPER ADMIN ONLY ROUTES');
 console.log('GET   /api/admin/users');
