@@ -255,54 +255,89 @@ async function getAccessToken() {
   return token;
 }
 
-async function apiRequest(path, options = {}) {
-  const token = await getAccessToken();
+// Share identical GET requests while they are in progress. This prevents
+// React StrictMode's development-only effect replay from issuing duplicate
+// dashboard requests. Mutating requests are deliberately never deduplicated.
+const inFlightRequests = new Map();
 
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    ...(options.headers || {}),
-  };
+function dedupeRequest(key, request) {
+  const existingRequest = inFlightRequests.get(key);
+  if (existingRequest) return existingRequest;
 
-  const isFormData =
-    typeof FormData !== 'undefined' &&
-    options.body instanceof FormData;
+  const requestPromise = Promise.resolve().then(request);
+  inFlightRequests.set(key, requestPromise);
 
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
+  requestPromise.finally(() => {
+    if (inFlightRequests.get(key) === requestPromise) {
+      inFlightRequests.delete(key);
+    }
+  }).catch(() => {
+    // The original caller handles the request error.
   });
 
-  let result = {};
+  return requestPromise;
+}
 
-  try {
-    result = await response.json();
-  } catch {
-    result = {};
-  }
+async function apiRequest(path, options = {}) {
+  const token = await getAccessToken();
+  const method = String(options.method || 'GET').toUpperCase();
+  const isReadRequest = method === 'GET';
 
-  if (!response.ok || result.success === false) {
-    if (response.status === 401) {
-      throw new Error('Your session has expired. Please sign in again.');
+  const executeRequest = async () => {
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      ...(options.headers || {}),
+    };
+
+    const isFormData =
+      typeof FormData !== 'undefined' &&
+      options.body instanceof FormData;
+
+    if (!isFormData && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
     }
 
-    if (response.status === 403) {
+    const response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      method,
+      headers,
+      ...(isReadRequest ? { cache: 'no-store' } : {}),
+    });
+
+    let result = {};
+
+    try {
+      result = await response.json();
+    } catch {
+      result = {};
+    }
+
+    if (!response.ok || result.success === false) {
+      if (response.status === 401) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
+      if (response.status === 403) {
+        throw new Error(
+          result.message || 'You do not have permission to perform this action.'
+        );
+      }
+
       throw new Error(
-        result.message || 'You do not have permission to perform this action.'
+        result.message ||
+        result.error ||
+        `Request failed (${response.status})`
       );
     }
 
-    throw new Error(
-      result.message ||
-      result.error ||
-      `Request failed (${response.status})`
-    );
+    return result;
+  };
+
+  if (isReadRequest) {
+    return dedupeRequest(`${token}:${path}`, executeRequest);
   }
 
-  return result;
+  return executeRequest();
 }
 
 function extractRows(result, keys = []) {
@@ -387,6 +422,7 @@ export default function SuperAdminDashboard() {
   const [notice, setNotice] = useState('');
 
   const permissionRequestId = useRef(0);
+  const refreshInFlightRef = useRef(null);
 
   const selectedAdmin = useMemo(
     () => admins.find(
@@ -562,60 +598,80 @@ export default function SuperAdminDashboard() {
      HEALTH CHECK
   ------------------------------------------------------- */
 
-  const loadHealth = useCallback(async () => {
-    try {
-      const response = await fetch(`${API_URL}/api/health`);
+  const loadHealth = useCallback(() => {
+    return dedupeRequest('dashboard-health-check', async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/health`, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
 
-      if (!response.ok) {
-        throw new Error('Health check failed.');
+        if (!response.ok) {
+          throw new Error('Health check failed.');
+        }
+
+        const result = await response.json();
+
+        setBackendHealth(result);
+        setDatabaseHealth(
+          result.database ||
+          result.supabase ||
+          'Backend responded; separate database status unavailable'
+        );
+
+        return result;
+      } catch {
+        setBackendHealth(null);
+        setDatabaseHealth('Connection unavailable');
+        throw new Error('Backend health check failed.');
       }
-
-      const result = await response.json();
-
-      setBackendHealth(result);
-
-      setDatabaseHealth(
-        result.database ||
-        result.supabase ||
-        'Backend responded; separate database status unavailable'
-      );
-
-      return result;
-    } catch {
-      setBackendHealth(null);
-      setDatabaseHealth('Connection unavailable');
-      throw new Error('Backend health check failed.');
-    }
+    });
   }, []);
 
   /* -------------------------------------------------------
      REFRESH DASHBOARD
   ------------------------------------------------------- */
 
-  const refreshAll = useCallback(async () => {
-    if (!isOwner) return;
+  const refreshAll = useCallback(() => {
+    if (!isOwner) return Promise.resolve();
+
+    // Prevent overlapping full refreshes (including StrictMode effect replay).
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
+    }
 
     setLoading(true);
     setError('');
     setNotice('');
 
-    const results = await Promise.allSettled([
-      loadAdministrators(),
-      loadTeam(),
-      loadSubscribers(),
-      loadCampaigns(),
-      loadHealth(),
-    ]);
+    const refreshPromise = (async () => {
+      try {
+        const results = await Promise.allSettled([
+          loadAdministrators(),
+          loadTeam(),
+          loadSubscribers(),
+          loadCampaigns(),
+          loadHealth(),
+        ]);
 
-    const failed = results.filter(item => item.status === 'rejected');
+        const failed = results.filter(item => item.status === 'rejected');
 
-    if (failed.length) {
-      notifyError(
-        `${failed.length} dashboard data source(s) could not be loaded. Check the backend connection and API permissions.`
-      );
-    }
+        if (failed.length) {
+          notifyError(
+            `${failed.length} dashboard data source(s) could not be loaded. Check the backend connection and API permissions.`
+          );
+        }
+      } finally {
+        setLoading(false);
+        if (refreshInFlightRef.current === refreshPromise) {
+          refreshInFlightRef.current = null;
+        }
+      }
+    })();
 
-    setLoading(false);
+    refreshInFlightRef.current = refreshPromise;
+    return refreshPromise;
   }, [
     isOwner,
     loadAdministrators,
@@ -827,12 +883,10 @@ export default function SuperAdminDashboard() {
      ACCESS CONTROL
   ------------------------------------------------------- */
 
+  // Keep the dashboard visually clean while authentication is resolving.
+  // Do not render protected dashboard content until AuthContext has decided access.
   if (authLoading) {
-    return (
-      <main className="super-admin-page">
-        <Loading />
-      </main>
-    );
+    return null;
   }
 
   if (!isOwner) {

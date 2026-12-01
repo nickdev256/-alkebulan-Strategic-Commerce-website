@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+
 import {
   Eye,
   EyeOff,
@@ -33,54 +34,69 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Only allow dashboard redirection after a successful
-  // login attempt from this page.
   const [redirectAfterLogin, setRedirectAfterLogin] = useState(false);
 
   // ==========================================
-  // REDIRECT AFTER A SUCCESSFUL LOGIN
+  // DETERMINE DASHBOARD DESTINATION
   // ==========================================
 
-  useEffect(() => {
-    // Do not redirect simply because a previous session exists.
-    if (!redirectAfterLogin || loading || !user) return;
-
-    // Password accepted, OTP verification still required.
-    if (!otpVerified) {
-      navigate('/admin/verify-otp', {
-        replace: true,
-        state: { email: user.email || email },
-      });
-      return;
-    }
-
-    // Wait until administrator information is available.
-    if (!admin) return;
-
-    // Only approved administrators may proceed.
-    if (admin.status !== 'approved') {
-      setError('Your administrator account has not been approved.');
-      setRedirectAfterLogin(false);
-      return;
-    }
-
-    // Owner enters the Super Admin Dashboard.
-    if (admin.role === 'owner') {
-      navigate('/admin/super-admin', { replace: true });
-      return;
+  const getDashboardPath = (adminProfile) => {
+    if (adminProfile?.role === 'owner') {
+      return '/admin/super-admin';
     }
 
     const requestedPath = location.state?.from?.pathname;
 
-    const destination =
+    if (
       requestedPath?.startsWith('/admin/') &&
       requestedPath !== '/admin/login' &&
       requestedPath !== '/admin/verify-otp' &&
       requestedPath !== '/admin/super-admin'
-        ? requestedPath
-        : '/admin/dashboard';
+    ) {
+      return requestedPath;
+    }
 
-    navigate(destination, { replace: true });
+    return '/admin/dashboard';
+  };
+
+  // ==========================================
+  // REDIRECT AFTER SUCCESSFUL LOGIN
+  // ==========================================
+
+  useEffect(() => {
+    if (!redirectAfterLogin || loading || !user) {
+      return;
+    }
+
+    // Password accepted, but OTP is still required.
+    if (!otpVerified) {
+      navigate('/admin/verify-otp', {
+        replace: true,
+        state: {
+          email: user.email || email,
+        },
+      });
+
+      return;
+    }
+
+    // Wait for the administrator profile.
+    if (!admin) {
+      return;
+    }
+
+    if (admin.id !== user.id || admin.status !== 'approved') {
+      setError(
+        'Your administrator account is not approved.'
+      );
+
+      setRedirectAfterLogin(false);
+      return;
+    }
+
+    navigate(getDashboardPath(admin), {
+      replace: true,
+    });
 
   }, [
     redirectAfterLogin,
@@ -99,12 +115,17 @@ export default function AdminLogin() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (submitting) return;
+
     setError('');
 
     const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanEmail || !password) {
-      setError('Please enter your email address and password.');
+      setError(
+        'Please enter your email address and password.'
+      );
       return;
     }
 
@@ -114,7 +135,7 @@ export default function AdminLogin() {
     try {
       const result = await login(cleanEmail, password);
 
-      // Password accepted: continue to OTP verification.
+      // A fresh login requires OTP.
       if (result?.requiresOtp) {
         navigate('/admin/verify-otp', {
           replace: true,
@@ -122,22 +143,43 @@ export default function AdminLogin() {
             email: result.user?.email || cleanEmail,
           },
         });
+
         return;
       }
 
-      // Allow the redirect effect to run only after this
-      // login attempt has completed successfully.
-      setRedirectAfterLogin(true);
+      // Session already verified by the backend.
+      // Allow the redirect effect to select the
+      // correct dashboard using the restored profile.
+      if (result?.alreadyVerified) {
+        setRedirectAfterLogin(true);
+        return;
+      }
+
+      if (result?.success) {
+        setRedirectAfterLogin(true);
+        return;
+      }
+
+      setError(
+        result?.message ||
+        'Unable to complete administrator login.'
+      );
 
     } catch (err) {
+      console.error('Admin login error:', err);
+
       setError(
-        err.message ||
-          'Unable to sign in. Please check your credentials.'
+        err?.message ||
+        'Unable to sign in. Please check your credentials.'
       );
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ==========================================
+  // LOGIN PAGE
+  // ==========================================
 
   return (
     <AuthLayout>
@@ -145,13 +187,17 @@ export default function AdminLogin() {
 
         <Link to="/" className="ag-auth-brand">
           <span className="ag-auth-brand-mark">AG</span>
+
           <span>
             <strong>ALKEBULAN GLOBAL</strong>
-            <small>STRATEGIC COMMERCE &amp; DEVELOPMENT</small>
+            <small>
+              STRATEGIC COMMERCE &amp; DEVELOPMENT
+            </small>
           </span>
         </Link>
 
         <div className="ag-auth-card">
+
           <div className="ag-auth-icon">
             <LockKeyhole size={25} />
           </div>
@@ -163,23 +209,31 @@ export default function AdminLogin() {
           <h1>Welcome back.</h1>
 
           <p className="ag-auth-description">
-            Sign in to access the Alkebulan Global content
-            management system.
+            Sign in to access the Alkebulan Global
+            content management system.
           </p>
 
           {location.state?.error && (
-            <div className="ag-auth-alert ag-auth-alert--error">
+            <div
+              className="ag-auth-alert ag-auth-alert--error"
+              role="alert"
+            >
               {location.state.error}
             </div>
           )}
 
           {error && (
-            <div className="ag-auth-alert ag-auth-alert--error">
+            <div
+              className="ag-auth-alert ag-auth-alert--error"
+              role="alert"
+            >
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit}>
+
+            {/* EMAIL */}
             <div className="ag-auth-field">
               <label htmlFor="admin-email">
                 Email address
@@ -204,6 +258,7 @@ export default function AdminLogin() {
               </div>
             </div>
 
+            {/* PASSWORD */}
             <div className="ag-auth-field">
               <div className="ag-auth-label-row">
                 <label htmlFor="admin-password">
@@ -251,10 +306,16 @@ export default function AdminLogin() {
               </div>
             </div>
 
+            {/* SUBMIT */}
             <button
               type="submit"
               className="ag-auth-submit"
-              disabled={submitting || !email.trim() || !password}
+              disabled={
+                submitting ||
+                loading ||
+                !email.trim() ||
+                !password
+              }
             >
               {submitting
                 ? 'Signing in...'
@@ -262,8 +323,10 @@ export default function AdminLogin() {
 
               {!submitting && <ArrowRight size={18} />}
             </button>
+
           </form>
 
+          {/* REGISTER */}
           <div className="ag-auth-register">
             <p>
               Don't have an administrator account?
@@ -276,12 +339,15 @@ export default function AdminLogin() {
             </Link>
           </div>
 
+          {/* SECURITY */}
           <div className="ag-auth-security">
             <ShieldCheck size={17} />
+
             <span>
               Protected administrator access
             </span>
           </div>
+
         </div>
 
         <p className="ag-auth-footer">
@@ -292,6 +358,7 @@ export default function AdminLogin() {
         <Link to="/" className="ag-auth-back">
           Return to website
         </Link>
+
       </div>
     </AuthLayout>
   );

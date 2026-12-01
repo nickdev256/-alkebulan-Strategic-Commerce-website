@@ -1433,12 +1433,7 @@ export default function AdminDashboard() {
 
         <div className="ag-dashboard-content">
 
-          {permissionsLoading ? (
-            <section className="ag-dashboard-panel ag-approval-state">
-              <Loader2 size={26} className="ag-approval-spinning" />
-              <p>Checking your dashboard permissions...</p>
-            </section>
-          ) : visibleNavigation.length === 0 ? (
+          {!permissionsLoading && visibleNavigation.length === 0 ? (
             <section className="ag-dashboard-panel ag-dashboard-placeholder">
               <ShieldCheck size={30} />
               <h3>No dashboard access assigned</h3>
@@ -1604,11 +1599,7 @@ export default function AdminDashboard() {
             renderUserApprovals()
 
            ) : activeSection === 'Website Content' ? (
-            sessionLoading ? (
-              <div className="ag-dashboard-panel">
-                <p>Loading administrator session...</p>
-              </div>
-            ) : accessToken ? (
+            sessionLoading ? null : accessToken ? (
               <WebsiteContent
                 accessToken={accessToken}
                 apiUrl={API_URL}
@@ -1621,11 +1612,7 @@ export default function AdminDashboard() {
               </div>
             )
            ) : activeSection === 'Team Members' ? (
-            sessionLoading ? (
-              <div className="ag-dashboard-panel">
-                <p>Loading administrator session...</p>
-              </div>
-            ) : accessToken ? (
+            sessionLoading ? null : accessToken ? (
               <TeamManagement accessToken={accessToken} />
             ) : (
               <div className="ag-dashboard-panel">
@@ -1634,11 +1621,7 @@ export default function AdminDashboard() {
               </div>
             )
            ) : activeSection === 'Newsletter' ? (
-            sessionLoading ? (
-              <div className="ag-dashboard-panel">
-                <p>Loading administrator session...</p>
-              </div>
-            ) : accessToken ? (
+            sessionLoading ? null : accessToken ? (
               <Newsletter accessToken={accessToken} />
             ) : (
               <div className="ag-dashboard-panel">

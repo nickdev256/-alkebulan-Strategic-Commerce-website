@@ -23,7 +23,14 @@ const AdminOtpVerification = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Redirect unauthenticated users.
+  // Determine the correct dashboard for the administrator.
+  const getDashboardPath = () => {
+    return admin?.role === 'owner'
+      ? '/admin/super-admin'
+      : '/admin/dashboard';
+  };
+
+  // Handle unauthenticated and unapproved users.
   useEffect(() => {
     if (authLoading) return;
 
@@ -37,24 +44,22 @@ const AdminOtpVerification = () => {
     }
   }, [authLoading, user, admin, navigate]);
 
-  // Redirect after OTP verification succeeds.
+  // Redirect after successful OTP verification.
   useEffect(() => {
     if (
-      !authLoading &&
-      user &&
-      admin?.status === 'approved' &&
-      otpVerified
+      authLoading ||
+      !user ||
+      !admin ||
+      admin.status !== 'approved' ||
+      !otpVerified
     ) {
-      navigate('/admin/dashboard', { replace: true });
+      return;
     }
-  }, [
-    authLoading,
-    user,
-    admin,
-    otpVerified,
-    navigate,
-  ]);
 
+    navigate(getDashboardPath(), { replace: true });
+  }, [authLoading, user, admin, otpVerified, navigate]);
+
+  // Accept digits only and limit the code to six digits.
   const handleOtpChange = (e) => {
     const value = e.target.value
       .replace(/\D/g, '')
@@ -65,6 +70,7 @@ const AdminOtpVerification = () => {
     setMessage('');
   };
 
+  // Verify the submitted OTP.
   const handleVerify = async (e) => {
     e.preventDefault();
 
@@ -92,11 +98,7 @@ const AdminOtpVerification = () => {
       }
 
       setOtp('');
-      setMessage(
-        'Email verified successfully. Redirecting...'
-      );
-
-      // Navigation is handled by the redirect effect.
+      setMessage('Email verified successfully. Redirecting...');
     } catch (err) {
       console.error('OTP verification error:', err);
 
@@ -109,6 +111,7 @@ const AdminOtpVerification = () => {
     }
   };
 
+  // Request a new OTP.
   const handleResend = async () => {
     if (resending || loading) return;
 
@@ -129,9 +132,10 @@ const AdminOtpVerification = () => {
       }
 
       setOtp('');
-
       setMessage(
-        'A new verification code has been sent to your email.'
+        result?.alreadyVerified
+          ? 'Your session is already verified. Redirecting...'
+          : 'A new verification code has been sent to your email.'
       );
     } catch (err) {
       console.error('OTP resend error:', err);
@@ -145,7 +149,7 @@ const AdminOtpVerification = () => {
     }
   };
 
-  // Wait for session restoration.
+  // Wait for Supabase session restoration.
   if (authLoading) {
     return (
       <div className="admin-otp-page">
@@ -156,10 +160,13 @@ const AdminOtpVerification = () => {
     );
   }
 
-  // IMPORTANT:
-  // admin can be null before OTP verification.
-  // Do not hide the OTP form just because admin is null.
-  if (!user || otpVerified) {
+  // Do not render the form for unauthenticated,
+  // already verified, or unapproved users.
+  if (
+    !user ||
+    otpVerified ||
+    (admin && admin.status !== 'approved')
+  ) {
     return null;
   }
 
@@ -169,9 +176,7 @@ const AdminOtpVerification = () => {
 
         <div className="otp-brand">
           <div className="otp-brand-icon">AG</div>
-
           <h2>ALKEBULAN GLOBAL</h2>
-
           <p>ADMINISTRATOR PORTAL</p>
         </div>
 
@@ -185,6 +190,7 @@ const AdminOtpVerification = () => {
             strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <rect
               x="3"
@@ -224,6 +230,7 @@ const AdminOtpVerification = () => {
             maxLength={6}
             disabled={loading || resending}
             required
+            autoFocus
           />
 
           <p className="otp-hint">
