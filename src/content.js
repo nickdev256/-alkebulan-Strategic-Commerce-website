@@ -92,7 +92,9 @@ export const offices = [
 // without it the logo is shown without a link.
 // width/height are the logo file's size in pixels (keeps the layout steady
 // while it loads).
-export const partners = [
+// Logos in the home-page strip. Add `hidden: true` to take one off the site
+// for a while without losing its details.
+const allPartners = [
   {
     name: 'İNFİNİTY PROJECT',
     type: 'Strategic Partner',
@@ -111,6 +113,7 @@ export const partners = [
   {
     name: 'ShineGreen Energy',
     type: 'Strategic Partner',
+    hidden: true, // Hidden for now: delete this line to show it again
     logo: '/images/partners/shinegreen-energy-logo.jpg',
     width: 720,
     height: 641,
@@ -139,7 +142,7 @@ export const partners = [
 // `profile` are optional. The İNFİNİTY PROJECT, JC Worldwide Connections and
 // ShineGreen Energy texts are the profiles each company provided for
 // publication. `profile.alliance` is one paragraph, or a list of paragraphs.
-export const partnerOrgs = [
+const allPartnerOrgs = [
   {
     name: 'İNFİNİTY PROJECT',
     type: 'Strategic Partner',
@@ -185,6 +188,7 @@ export const partnerOrgs = [
   {
     name: 'ShineGreen Energy Inc.',
     type: 'Strategic Partner',
+    hidden: true, // Hidden for now: delete this line to show it again
     location: 'Orlando, Florida',
     logo: '/images/partners/shinegreen-energy-logo.jpg',
     logoSize: [720, 641],
@@ -246,3 +250,7 @@ export const socialLinks = [
   { name: 'Facebook', icon: 'facebook', url: '' },
   { name: 'Instagram', icon: 'instagram', url: '' },
 ];
+
+// Only partners not marked `hidden` appear on the site.
+export const partners = allPartners.filter((p) => !p.hidden);
+export const partnerOrgs = allPartnerOrgs.filter((org) => !org.hidden);
