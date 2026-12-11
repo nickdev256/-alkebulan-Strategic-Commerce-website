@@ -13,6 +13,9 @@ import rateLimit from 'express-rate-limit';
 import contactRoutes from './routes/contactRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import teamRoutes from './routes/teamRoutes.js';
+import websiteContentRoutes from './routes/websiteContentRoutes.js';
+import partnerRoutes from './routes/partnerRoutes.js';
 
 // ==========================================
 // APP CONFIGURATION
@@ -43,7 +46,6 @@ app.use(helmet());
 
 const normalizeOrigin = (origin) => {
   if (!origin) return null;
-
   return origin.trim().replace(/\/+$/, '');
 };
 
@@ -58,45 +60,48 @@ const allowedOrigins = [
   .map(normalizeOrigin)
   .filter(Boolean);
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) {
+      return callback(null, true);
+    }
 
-      const normalizedOrigin = normalizeOrigin(origin);
+    const normalizedOrigin = normalizeOrigin(origin);
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
 
-      console.error('Blocked CORS origin:', origin);
+    console.error('Blocked CORS origin:', origin);
 
-      return callback(
-        new Error(`Origin not allowed by CORS: ${origin}`)
-      );
-    },
+    return callback(
+      new Error(`Origin not allowed by CORS: ${origin}`)
+    );
+  },
 
-    credentials: true,
+  credentials: true,
 
-    methods: [
-      'GET',
-      'POST',
-      'PUT',
-      'PATCH',
-      'DELETE',
-      'OPTIONS',
-    ],
+  methods: [
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'OPTIONS',
+  ],
 
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-    ],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'Cache-Control',
+    'Pragma',
+  ],
 
-    optionsSuccessStatus: 204,
-  })
-);
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
 
 // ==========================================
 // REQUEST PARSING
@@ -125,6 +130,12 @@ const globalLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
+  // Exclude administrator OTP endpoints
+  // from the global API rate limiter.
+  skip: (req) => {
+    return req.path.startsWith('/admin/auth/otp/');
+  },
+
   message: {
     success: false,
     message: 'Too many requests. Please try again later.',
@@ -147,18 +158,15 @@ app.get('/api/health', (req, res) => {
 });
 
 // ==========================================
-// PUBLIC FORM LIMITS
+// PUBLIC FORM RATE LIMITING
 // ==========================================
 
-// The contact and newsletter forms send an email to the address typed in,
-// so they get much tighter limits than the rest of the API. Without these,
-// a bot could use the forms to send emails from our domain to strangers.
 const formLimitMessage = {
   success: false,
   message: 'Too many submissions. Please try again later.',
 };
 
-// Per visitor: 5 submissions an hour.
+// Five submissions per IP per hour.
 const formLimitPerIp = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
@@ -167,23 +175,25 @@ const formLimitPerIp = rateLimit({
   message: formLimitMessage,
 });
 
-// Per email address: 3 a day, whichever IP the requests come from, so one
-// person's inbox can't be flooded from many machines.
+// Three submissions per email per day.
 const formLimitPerEmail = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
   limit: 3,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: formLimitMessage,
+
   keyGenerator: (req) =>
     `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+
   skip: (req) => !req.body?.email,
 });
 
-// Only the public form submissions are limited, not the newsletter's
-// admin and unsubscribe endpoints. app.post matches these exact paths
-// and then hands the request on to the routes below.
-app.post(['/api/contact', '/api/newsletter'], formLimitPerIp, formLimitPerEmail);
+// Apply public form limits.
+app.post(
+  ['/api/contact', '/api/newsletter'],
+  formLimitPerIp,
+  formLimitPerEmail
+);
 
 // ==========================================
 // CONTACT ROUTES
@@ -192,37 +202,55 @@ app.post(['/api/contact', '/api/newsletter'], formLimitPerIp, formLimitPerEmail)
 app.use('/api/contact', contactRoutes);
 
 // ==========================================
-// ALL NEWSLETTER ROUTES
+// NEWSLETTER ROUTES
 // ==========================================
-
-// PUBLIC NEWSLETTER ENDPOINTS:
-//
-// POST /api/newsletter
-// GET  /api/newsletter/unsubscribe
-// POST /api/newsletter/unsubscribe
-//
-// PROTECTED ADMIN ENDPOINTS:
-//
-// GET    /api/newsletter/admin/subscribers
-// PATCH  /api/newsletter/admin/subscribers/:id/unsubscribe
-// GET    /api/newsletter/admin/campaigns
-// GET    /api/newsletter/admin/campaigns/:id
-// POST   /api/newsletter/admin/campaigns
-// PUT    /api/newsletter/admin/campaigns/:id
-// POST   /api/newsletter/admin/campaigns/:id/publish
-// POST   /api/newsletter/admin/campaigns/:id/test
-// DELETE /api/newsletter/admin/campaigns/:id
-//
-// All newsletter endpoints are registered in
-// newsletterRoutes.js.
 
 app.use('/api/newsletter', newsletterRoutes);
 
 // ==========================================
-// ADMINISTRATOR MANAGEMENT
+// ADMINISTRATOR ROUTES
 // ==========================================
 
+// Includes administrator authentication,
+// permissions, dashboard and CMS management.
+//
+// Strategic Partners administration must be
+// registered inside adminRoutes.js:
+//
+// GET    /api/admin/partners
+// POST   /api/admin/partners
+// PUT    /api/admin/partners/:id
+// DELETE /api/admin/partners/:id
+
 app.use('/api/admin', adminRoutes);
+
+// ==========================================
+// TEAM MANAGEMENT ROUTES
+// ==========================================
+
+app.use('/api/team', teamRoutes);
+
+// ==========================================
+// WEBSITE CONTENT CMS ROUTES
+// ==========================================
+
+app.use('/api/content', websiteContentRoutes);
+
+// ==========================================
+// STRATEGIC PARTNERS PUBLIC ROUTES
+// ==========================================
+
+// Public published partners:
+//
+// GET /api/partners
+//
+// This route should return published partner
+// organisations for the public website.
+//
+// Administrator management remains under:
+// /api/admin/partners
+
+app.use('/api/partners', partnerRoutes);
 
 // ==========================================
 // UNKNOWN API ROUTES
@@ -287,12 +315,24 @@ const server = app.listen(PORT, () => {
   console.log('==========================================');
   console.log('ALKEBULAN GLOBAL API');
   console.log('==========================================');
+
   console.log(`Port: ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`Health: http://localhost:${PORT}/api/health`);
+
   console.log('Contact routes: registered');
   console.log('Newsletter routes: registered');
   console.log('Administrator routes: registered');
+  console.log('Team management routes: registered');
+  console.log('Website content CMS routes: registered');
+  console.log('Strategic Partners public routes: registered');
+
+  console.log('Global API rate limiting: enabled');
+  console.log('Admin OTP routes: excluded from global rate limiting');
+  console.log('Public form rate limiting: enabled');
+
+  console.log('CORS: configured');
+
   console.log('==========================================');
 });
 

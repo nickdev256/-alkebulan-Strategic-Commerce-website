@@ -1,0 +1,207 @@
+
+/* ==========================================
+   ALKEBULAN GLOBAL MODAL
+========================================== */
+
+.ag-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(9, 14, 25, 0.64);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: ag-modal-fade-in 180ms ease-out;
+}
+
+.ag-modal {
+  position: relative;
+  width: min(100%, 440px);
+  padding: 32px;
+  border: 1px solid rgba(181, 138, 69, 0.2);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #172033;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25);
+  animation: ag-modal-enter 220ms ease-out;
+}
+
+.ag-modal-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #667085;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.ag-modal-close:hover {
+  background: #e8eaee;
+  color: #172033;
+}
+
+.ag-modal-icon {
+  display: grid;
+  width: 60px;
+  height: 60px;
+  place-items: center;
+  margin-bottom: 21px;
+  border-radius: 50%;
+  background: #f5efe3;
+  color: #a67c36;
+}
+
+.ag-modal--danger .ag-modal-icon {
+  background: #fff0f0;
+  color: #c83f45;
+}
+
+.ag-modal--success .ag-modal-icon {
+  background: #eaf7ef;
+  color: #218653;
+}
+
+.ag-modal--info .ag-modal-icon {
+  background: #edf4ff;
+  color: #3478c9;
+}
+
+.ag-modal-content h2 {
+  margin: 0 38px 10px 0;
+  color: #182235;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ag-modal-content p {
+  margin: 0;
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.ag-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 29px;
+}
+
+.ag-modal-button {
+  min-height: 43px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.ag-modal-button:hover {
+  transform: translateY(-1px);
+}
+
+.ag-modal-button--cancel {
+  border-color: #dfe3e8;
+  background: #ffffff;
+  color: #344054;
+}
+
+.ag-modal-button--cancel:hover {
+  background: #f7f8fa;
+}
+
+.ag-modal-button--confirm {
+  background: #b58a45;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(181, 138, 69, 0.2);
+}
+
+.ag-modal-button--confirm:hover {
+  background: #9e7435;
+}
+
+.ag-modal-button--danger {
+  background: #c83f45;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(200, 63, 69, 0.18);
+}
+
+.ag-modal-button--danger:hover {
+  background: #ad3037;
+}
+
+.ag-modal-button:focus-visible,
+.ag-modal-close:focus-visible {
+  outline: 3px solid rgba(197, 157, 83, 0.45);
+  outline-offset: 3px;
+}
+
+@keyframes ag-modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ag-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 520px) {
+  .ag-modal-overlay {
+    padding: 16px;
+  }
+
+  .ag-modal {
+    padding: 26px 22px 22px;
+    border-radius: 16px;
+  }
+
+  .ag-modal-content h2 {
+    font-size: 19px;
+  }
+
+  .ag-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .ag-modal-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-modal-overlay,
+  .ag-modal {
+    animation: none;
+  }
+
+  .ag-modal-button,
+  .ag-modal-close {
+    transition: none;
+  }
+}

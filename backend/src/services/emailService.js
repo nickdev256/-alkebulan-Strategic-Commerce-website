@@ -396,3 +396,50 @@ export async function sendCampaignEmail({ to, subject, html, text, unsubscribeUr
 
   return { success: true, id: result.id };
 }
+// ==========================================
+// ADMIN LOGIN OTP EMAIL
+// ==========================================
+
+export async function sendAdminLoginOtpEmail(email, otp) {
+  if (!validateEmail(email)) {
+    throw new Error('A valid administrator email is required.');
+  }
+
+  if (!/^\d{6}$/.test(String(otp))) {
+    throw new Error('A valid six-digit OTP is required.');
+  }
+
+  return sendEmail(
+    {
+      to: [cleanEmailAddress(email)],
+      subject: 'Your Alkebulan Global Admin Login Code',
+      html: `
+        <div style="${EMAIL_WRAPPER_STYLE}">
+          <h2 style="color:#183b65;">Administrator Login Verification</h2>
+          <p>A login attempt was made to your Alkebulan Global CMS account.</p>
+          <p>Your one-time verification code is:</p>
+          <div style="background:#f2f5f9;padding:20px;text-align:center;border-radius:8px;">
+            <h1 style="color:#183b65;letter-spacing:8px;">${otp}</h1>
+          </div>
+          <p><strong>This code expires in 5 minutes.</strong></p>
+          <p>Do not share this code with anyone.</p>
+          <p>If you did not attempt to sign in, you can ignore this email.</p>
+          <p><strong>Alkebulan Global LLC</strong></p>
+          ${WEBSITE_LINK_HTML}
+        </div>
+      `,
+      text: [
+        'Alkebulan Global Administrator Login Verification',
+        '',
+        `Your verification code is: ${otp}`,
+        '',
+        'This code expires in 5 minutes.',
+        'Do not share this code with anyone.',
+        '',
+        'Alkebulan Global LLC',
+        WEBSITE_URL,
+      ].join('\n'),
+    },
+    'Administrator login OTP email'
+  );
+}
