@@ -44,7 +44,8 @@ function ChristmasHat() {
 
   return (
     <span className="xmas-hat" ref={hatRef} aria-hidden="true">
-      <svg viewBox="0 0 100 84" focusable="false">
+      {/* Stretches to the size set in ChristmasHat.css */}
+      <svg viewBox="0 0 100 84" preserveAspectRatio="none" focusable="false">
         <defs>
           <linearGradient id="xmas-hat-red" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#ef3b36" />
@@ -59,7 +60,7 @@ function ChristmasHat() {
           />
           <path d="M30 40 C 40 26, 56 18, 70 18" stroke="#ff7a6e" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.6" />
           {/* White bobble */}
-          <circle cx="91" cy="40" r="9" fill="#ffffff" />
+          <circle cx="91" cy="40" r="9" fill="#f5b648" />
           <circle cx="88" cy="37" r="3" fill="#e9eef3" />
         </g>
         {/* White fur band */}
