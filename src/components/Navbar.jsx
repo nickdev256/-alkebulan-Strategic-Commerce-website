@@ -84,7 +84,8 @@ export default function Navbar() {
   return (
     <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="container header-inner">
-        <Logo />
+        {/* Father Christmas hat on the emblem (1st December to 6th January) */}
+        <Logo hat />
 
         <nav
           id="main-nav"

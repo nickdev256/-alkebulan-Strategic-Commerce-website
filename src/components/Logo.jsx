@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
+import ChristmasHat from './ChristmasHat.jsx';
 
 // Globe emblem plus the ALKEBULAN / GLOBAL wordmark, as in the brand logo.
-export default function Logo({ size = 'md' }) {
+// `hat` puts the Father Christmas hat on the emblem (Christmas season only).
+export default function Logo({ size = 'md', hat = false }) {
   return (
     <Link to="/" className={`logo logo--${size}`} aria-label="Alkebulan Global home">
+      {hat && <ChristmasHat />}
       <img
         className="logo-emblem"
         src="/images/alkebulan-emblem.jpg"

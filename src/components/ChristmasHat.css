@@ -1,0 +1,35 @@
+/* Father Christmas hat on the globe emblem of the navbar logo (ChristmasHat.jsx).
+   The emblem is 46px (40px under 380px, 34px under 330px); the hat is placed
+   on its top-left so it reads as worn, and leaves the wordmark clear. */
+.xmas-hat {
+  position: absolute;
+  left: -9px;
+  top: -17px;
+  width: 38px;
+  pointer-events: none;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+}
+
+.xmas-hat svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+@media (max-width: 380px) {
+  .xmas-hat {
+    left: -8px;
+    top: -15px;
+    width: 33px;
+  }
+}
+
+@media (max-width: 330px) {
+  .xmas-hat {
+    left: -7px;
+    top: -13px;
+    width: 28px;
+  }
+}

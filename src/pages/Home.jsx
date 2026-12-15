@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import CtaBand from '../components/CtaBand.jsx';
 import PhotoBreak from '../components/PhotoBreak.jsx';
 import Ribbon from '../components/Ribbon.jsx';
+import ChristmasStars from '../components/ChristmasStars.jsx';
 import { advantages, offices, partners, sectors, services } from '../content.js';
 import './Home.css';
 
@@ -157,6 +158,9 @@ function ServiceExplorer() {
 export default function Home() {
   return (
     <>
+      {/* Falling Christmas stars (only shown 1st December to 6th January) */}
+      <ChristmasStars />
+
       <Hero />
 
       <Ribbon className="pillars" items={pillarItems} label="Our strategic advantages" speed={45} />
