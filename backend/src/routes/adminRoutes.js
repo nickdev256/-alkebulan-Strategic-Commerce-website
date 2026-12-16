@@ -70,6 +70,13 @@ router.post(
 // ADMIN EMAIL OTP AUTHENTICATION
 // ==========================================
 
+// Both Super Admin and Admin must:
+// 1. Authenticate through Supabase.
+// 2. Have an approved administrator profile.
+// 3. Complete email OTP verification.
+//
+// OTP routes must remain BEFORE requireAdmin.
+
 router.post(
   '/auth/otp/request',
   requireAuthenticatedAdmin,
@@ -92,6 +99,9 @@ router.get(
 // AUTHENTICATED ADMINISTRATOR ROUTES
 // ==========================================
 
+// Both roles can access routes below this point
+// after completing OTP verification.
+
 router.use(requireAdmin);
 
 // ==========================================
@@ -106,6 +116,15 @@ router.get(
 // ==========================================
 // STRATEGIC PARTNERS CMS
 // ==========================================
+
+// partners.view:
+// - View partner records.
+//
+// partners.manage:
+// - Create partner records.
+// - Edit partner profiles.
+// - Publish and unpublish partners.
+// - Delete partner records.
 
 router.get(
   '/partners',
@@ -184,6 +203,9 @@ router.delete(
 // SUPER ADMIN ONLY
 // ==========================================
 
+// Only Super Admin can access routes below.
+// Regular administrators are denied access.
+
 router.use(requireOwner);
 
 // View all administrators.
@@ -244,7 +266,7 @@ console.log('GET  /api/admin/auth/otp/status');
 console.log('DASHBOARD PERMISSIONS');
 console.log('GET /api/admin/permissions/me');
 
-console.log('STRATEGIC PARTNERS CMS');
+console.log('STRATEGIC PARTNERS CMS ROUTES');
 console.log('GET    /api/admin/partners');
 console.log('POST   /api/admin/partners');
 console.log('PUT    /api/admin/partners/:id');
@@ -257,7 +279,7 @@ console.log('PUT    /api/admin/newsletters/:id');
 console.log('POST   /api/admin/newsletters/:id/publish');
 console.log('DELETE /api/admin/newsletters/:id');
 
-console.log('SUPER ADMIN ONLY');
+console.log('SUPER ADMIN ONLY ROUTES');
 console.log('GET   /api/admin/users');
 console.log('GET   /api/admin/users/:id/permissions');
 console.log('PUT   /api/admin/users/:id/permissions');

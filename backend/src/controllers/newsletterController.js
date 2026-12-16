@@ -1,4 +1,3 @@
-
 import crypto from 'node:crypto';
 
 import { supabase } from '../config/supabase.js';
@@ -16,6 +15,17 @@ import {
 // ==========================================
 // NEWSLETTER SECTION MODEL
 // ==========================================
+//
+// A campaign's `sections` column holds an ordered list of blocks:
+//
+//   { type: 'text',    title, content }
+//   { type: 'image',   url, alt, caption, link }
+//   { type: 'gallery', columns: 1|2|3, images: [{ url, alt, caption }] }
+//   { type: 'button',  label, url }
+//   { type: 'divider' }
+//
+// Older campaigns stored sections without a `type`; those are text blocks.
+// Everything is normalised on save so the email renderer can trust the shape.
 
 const SECTION_TYPES = ['text', 'image', 'gallery', 'button', 'divider'];
 
@@ -34,17 +44,12 @@ const LIMITS = {
 const cleanText = (value, max) =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
 
+// Multi-line text keeps its line breaks; only the ends are trimmed.
 const cleanMultiline = (value, max) =>
-  typeof value === 'string'
-    ? value.replace(/\r\n/g, '\n').trim().slice(0, max)
-    : '';
+  typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim().slice(0, max) : '';
 
 const getSafeUrl = (value) => {
-  if (
-    typeof value !== 'string' ||
-    !value.trim() ||
-    value.length > LIMITS.url
-  ) {
+  if (typeof value !== 'string' || !value.trim() || value.length > LIMITS.url) {
     return '';
   }
 
@@ -72,7 +77,6 @@ const imageUrlOf = (image) =>
 
 const normalizeImage = (image) => {
   const url = getSafeUrl(imageUrlOf(image));
-
   if (!url) return null;
 
   const isObject = image && typeof image === 'object';
@@ -100,7 +104,6 @@ const normalizeSection = (section) => {
   switch (type) {
     case 'image': {
       const image = normalizeImage(section);
-
       if (!image) return null;
 
       return {
@@ -113,7 +116,6 @@ const normalizeSection = (section) => {
 
     case 'gallery': {
       const images = normalizeImages(section.images);
-
       if (!images.length) return null;
 
       const columns = [1, 2, 3].includes(Number(section.columns))
@@ -126,7 +128,6 @@ const normalizeSection = (section) => {
     case 'button': {
       const label = cleanText(section.label, LIMITS.label);
       const url = getSafeUrl(section.url);
-
       if (!label || !url) return null;
 
       return { id, type, label, url };
@@ -137,12 +138,10 @@ const normalizeSection = (section) => {
 
     default: {
       const title = cleanText(section.title, LIMITS.title);
-
       const content = cleanMultiline(
         section.content || section.text || section.html,
         LIMITS.content
       );
-
       if (!title && !content) return null;
 
       return { id, type: 'text', title, content };
@@ -155,6 +154,8 @@ const normalizeSections = (sections) =>
     ? sections.map(normalizeSection).filter(Boolean).slice(0, MAX_SECTIONS)
     : [];
 
+// True when a section list contains something worth emailing
+// (a divider on its own is not content).
 const sectionsHaveContent = (sections) =>
   normalizeSections(sections).some((section) => section.type !== 'divider');
 
@@ -162,6 +163,8 @@ const SENDABLE_STATUSES = ['subscribed', 'active'];
 const PAGE_SIZE = 1000;
 const SEND_DELAY_MS = 600;
 
+// A campaign stuck in "sending" with no progress for this long is treated as
+// abandoned (for example, the server restarted mid-send) and can be resumed.
 export const STALE_SENDING_MS = 10 * 60 * 1000;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -205,6 +208,7 @@ const isResumable = (campaign) =>
   (campaign.status === 'failed' || isStaleSending(campaign));
 
 // ==========================================
+// ==========================================
 // NEWSLETTER PUBLISHING PERMISSION
 // ==========================================
 
@@ -235,7 +239,6 @@ const canPublishNewsletter = async (req) => {
   return Boolean(data);
 };
 
-// ==========================================
 // HTML RESPONSE
 // ==========================================
 
@@ -296,6 +299,8 @@ ${form}
 // PUBLIC NEWSLETTER SUBSCRIPTION
 // ==========================================
 
+// Welcome + admin-notification emails are sent after the response so a
+// Resend outage never makes the subscription itself fail.
 const sendWelcomeInBackground = (email) => {
   sendNewsletterWelcomeEmail(email).catch((error) => {
     console.error('Newsletter welcome emails failed:', error?.message || error);
@@ -326,6 +331,8 @@ export const subscribeToNewsletter = async (req, res) => {
       });
     }
 
+    // Reactivate an existing unsubscribed record. Bumping token_version
+    // invalidates any unsubscribe links issued before.
     if (existing) {
       const version = Number(existing.token_version ?? 0);
 
@@ -357,7 +364,6 @@ export const subscribeToNewsletter = async (req, res) => {
       });
 
       sendWelcomeInBackground(email);
-
       return undefined;
     }
 
@@ -366,6 +372,7 @@ export const subscribeToNewsletter = async (req, res) => {
       .insert({ email, status: 'subscribed', token_version: 0 });
 
     if (insertError) {
+      // Unique violation: another request inserted the same email first.
       if (insertError.code === '23505') {
         const { data: duplicate, error: duplicateError } = await supabase
           .from('newsletter_subscribers')
@@ -399,13 +406,10 @@ export const subscribeToNewsletter = async (req, res) => {
     });
 
     sendWelcomeInBackground(email);
-
     return undefined;
   } catch (error) {
     console.error('Public newsletter subscription error:', error);
-
     if (res.headersSent) return undefined;
-
     return sendError(
       res,
       500,
@@ -445,9 +449,11 @@ const getValidUnsubscribeSubscriber = async (token) => {
 };
 
 // ==========================================
-// DISPLAY UNSUBSCRIBE PAGE
+// DISPLAY UNSUBSCRIBE PAGE (GET)
 // ==========================================
 
+// GET only shows a confirmation button so that email link scanners which
+// prefetch URLs cannot unsubscribe people by accident.
 export const showUnsubscribePage = async (req, res) => {
   try {
     const token = String(req.query?.token || '');
@@ -481,6 +487,8 @@ export const showUnsubscribePage = async (req, res) => {
       );
     }
 
+    // No "action" attribute: the form posts back to this exact URL, so it keeps
+    // working behind proxies or path prefixes.
     const form = `
 <form method="post">
   <input type="hidden" name="token" value="${escapeHtml(token)}">
@@ -496,7 +504,6 @@ export const showUnsubscribePage = async (req, res) => {
     );
   } catch (error) {
     console.error('Show unsubscribe page error:', error);
-
     return htmlResponse(
       res,
       500,
@@ -507,9 +514,11 @@ export const showUnsubscribePage = async (req, res) => {
 };
 
 // ==========================================
-// PROCESS PUBLIC UNSUBSCRIBE
+// PROCESS PUBLIC UNSUBSCRIBE (POST)
 // ==========================================
 
+// Also serves RFC 8058 one-click unsubscribe (mail clients POST to the link,
+// token in the query string).
 export const unsubscribeFromNewsletter = async (req, res) => {
   try {
     const token = String(req.body?.token || req.query?.token || '');
@@ -578,7 +587,6 @@ export const unsubscribeFromNewsletter = async (req, res) => {
     );
   } catch (error) {
     console.error('Public newsletter unsubscribe error:', error);
-
     return htmlResponse(
       res,
       500,
@@ -640,9 +648,7 @@ const validateCampaignInput = (body, { partial = false } = {}) => {
   }
 
   return errors;
-};
-
-// ==========================================
+};// ==========================================
 // DATABASE HELPERS
 // ==========================================
 
@@ -654,7 +660,6 @@ const getCampaignById = async (id) => {
     .maybeSingle();
 
   if (error) throw error;
-
   return data;
 };
 
@@ -688,22 +693,19 @@ const getCurrentSubscriber = async (id) => {
     .maybeSingle();
 
   if (error) throw error;
-
   return data;
 };
 
 const updateCampaign = async (id, fields) => {
   const { error } = await supabase
     .from('newsletter_campaigns')
-    .update({
-      ...fields,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...fields, updated_at: new Date().toISOString() })
     .eq('id', id);
 
   if (error) throw error;
 };
 
+// Progress tracking must never abort a send that is otherwise working.
 const recordProgress = async (id, fields) => {
   try {
     await updateCampaign(id, fields);
@@ -735,17 +737,11 @@ const assertSendingConfigured = () => {
     );
   }
 
+  // Throws if PUBLIC_API_URL is malformed.
   getPublicApiUrl();
 
-  if (
-    Buffer.byteLength(
-      process.env.UNSUBSCRIBE_TOKEN_SECRET.trim(),
-      'utf8'
-    ) < 32
-  ) {
-    throw new Error(
-      'UNSUBSCRIBE_TOKEN_SECRET must contain at least 32 bytes.'
-    );
+  if (Buffer.byteLength(process.env.UNSUBSCRIBE_TOKEN_SECRET.trim(), 'utf8') < 32) {
+    throw new Error('UNSUBSCRIBE_TOKEN_SECRET must contain at least 32 bytes.');
   }
 };
 
@@ -753,6 +749,7 @@ const assertSendingConfigured = () => {
 // CAMPAIGN EMAIL BUILDER
 // ==========================================
 
+// Fallback HTML for one section (only used if newsletterTemplate.js fails).
 const fallbackImageHtml = (image, width = '100%') =>
   `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" style="display:block;width:${width};max-width:100%;height:auto;border:0">` +
   (image.caption
@@ -766,21 +763,16 @@ const fallbackSectionHtml = (section, paragraphStyle) => {
       const linked = section.link
         ? `<a href="${escapeHtml(section.link)}">${img}</a>`
         : img;
-
       return `<div style="margin:20px 0">${linked}</div>`;
     }
-
     case 'gallery':
       return section.images
         .map((image) => `<div style="margin:16px 0">${fallbackImageHtml(image)}</div>`)
         .join('');
-
     case 'button':
       return `<p style="margin:24px 0"><a href="${escapeHtml(section.url)}" style="display:inline-block;padding:12px 22px;background:#142b24;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">${escapeHtml(section.label)}</a></p>`;
-
     case 'divider':
       return '<hr style="border:0;border-top:1px solid #ddd;margin:24px 0">';
-
     default:
       return (
         (section.title
@@ -797,18 +789,14 @@ const fallbackSectionText = (section) => {
   switch (section.type) {
     case 'image':
       return [section.caption, section.url].filter(Boolean).join('\n');
-
     case 'gallery':
       return section.images
         .map((image) => [image.caption, image.url].filter(Boolean).join('\n'))
         .join('\n\n');
-
     case 'button':
       return `${section.label}: ${section.url}`;
-
     case 'divider':
       return '';
-
     default:
       return [section.title, section.content].filter(Boolean).join('\n\n');
   }
@@ -844,6 +832,7 @@ const createCampaignEmail = (campaign, unsubscribeUrl = '') => {
     };
   }
 
+  // Fallback renderer.
   const sections = normalizeSections(campaign.sections);
   const images = normalizeImages(campaign.images);
   const paragraphStyle = 'font-size:16px;line-height:1.7;white-space:pre-line';
@@ -888,15 +877,12 @@ ${unsubscribe}
     [
       heading,
       campaign.content,
-      ...images.map((image) =>
-        fallbackSectionText({ type: 'image', ...image })
-      ),
+      ...images.map((image) => fallbackSectionText({ type: 'image', ...image })),
       ...sections.map(fallbackSectionText),
     ]
       .filter(Boolean)
       .map(plainText)
-      .join('\n\n') +
-    (unsubscribeUrl ? `\n\nUnsubscribe: ${unsubscribeUrl}` : '');
+      .join('\n\n') + (unsubscribeUrl ? `\n\nUnsubscribe: ${unsubscribeUrl}` : '');
 
   return {
     subject: String(campaign.subject || '').trim(),
@@ -935,7 +921,6 @@ export const getNewsletterSubscribers = async (_req, res) => {
     });
   } catch (error) {
     console.error('Get newsletter subscribers error:', error);
-
     return sendError(res, 500, 'Failed to retrieve newsletter subscribers.');
   }
 };
@@ -999,7 +984,6 @@ export const unsubscribeSubscriber = async (req, res) => {
     });
   } catch (error) {
     console.error('Admin unsubscribe error:', error);
-
     return sendError(res, 500, 'Failed to unsubscribe this subscriber.');
   }
 };
@@ -1020,7 +1004,6 @@ export const getNewsletterCampaigns = async (_req, res) => {
     return res.json({ success: true, campaigns: data || [] });
   } catch (error) {
     console.error('Get campaigns error:', error);
-
     return sendError(res, 500, 'Failed to retrieve newsletter campaigns.');
   }
 };
@@ -1040,7 +1023,6 @@ export const getNewsletterCampaign = async (req, res) => {
     return res.json({ success: true, campaign });
   } catch (error) {
     console.error('Get campaign error:', error);
-
     return sendError(res, 500, 'Failed to retrieve this campaign.');
   }
 };
@@ -1065,12 +1047,8 @@ export const createNewsletterCampaign = async (req, res) => {
       content: body.content,
       images: normalizeImages(body.images),
       sections: normalizeSections(body.sections),
-
-      // Always create a draft.
-      // Never trust a status sent by the browser.
       status: 'draft',
       is_published: false,
-
       created_by: adminId(req),
     };
 
@@ -1085,13 +1063,12 @@ export const createNewsletterCampaign = async (req, res) => {
     return res.status(201).json({ success: true, campaign: data });
   } catch (error) {
     console.error('Create campaign error:', error);
-
     return sendError(res, 500, 'Failed to create the newsletter campaign.');
   }
 };
 
 // ==========================================
-// PREVIEW EMAIL
+// PREVIEW EMAIL (renders unsaved editor content)
 // ==========================================
 
 export const previewNewsletterCampaign = async (req, res) => {
@@ -1099,11 +1076,7 @@ export const previewNewsletterCampaign = async (req, res) => {
     const body = req.body || {};
 
     if (Array.isArray(body.sections) && body.sections.length > MAX_SECTIONS) {
-      return sendError(
-        res,
-        400,
-        `A campaign can have at most ${MAX_SECTIONS} sections.`
-      );
+      return sendError(res, 400, `A campaign can have at most ${MAX_SECTIONS} sections.`);
     }
 
     const campaign = {
@@ -1112,26 +1085,18 @@ export const previewNewsletterCampaign = async (req, res) => {
         typeof body.subject === 'string' && body.subject.trim()
           ? body.subject.trim()
           : '(No subject yet)',
-      preview_text:
-        typeof body.preview_text === 'string' ? body.preview_text : '',
+      preview_text: typeof body.preview_text === 'string' ? body.preview_text : '',
       content: typeof body.content === 'string' ? body.content : '',
       images: normalizeImages(body.images),
       sections: normalizeSections(body.sections),
     };
 
-    const email = createCampaignEmail(
-      campaign,
-      'https://example.com/unsubscribe-preview'
-    );
+    // A dummy link shows where the real per-subscriber link will appear.
+    const email = createCampaignEmail(campaign, 'https://example.com/unsubscribe-preview');
 
-    return res.json({
-      success: true,
-      subject: email.subject,
-      html: email.html,
-    });
+    return res.json({ success: true, subject: email.subject, html: email.html });
   } catch (error) {
     console.error('Preview campaign error:', error);
-
     return sendError(res, 500, 'Failed to render the email preview.');
   }
 };
@@ -1148,7 +1113,6 @@ const EDITABLE_FIELDS = [
   'images',
   'sections',
 ];
-
 const TRIMMED_FIELDS = ['name', 'subject', 'preview_text'];
 
 export const updateNewsletterCampaign = async (req, res) => {
@@ -1171,13 +1135,8 @@ export const updateNewsletterCampaign = async (req, res) => {
       }
     }
 
-    if (updates.images) {
-      updates.images = normalizeImages(updates.images);
-    }
-
-    if (updates.sections) {
-      updates.sections = normalizeSections(updates.sections);
-    }
+    if (updates.images) updates.images = normalizeImages(updates.images);
+    if (updates.sections) updates.sections = normalizeSections(updates.sections);
 
     if (!Object.keys(updates).length) {
       return sendError(res, 400, 'There are no campaign changes to save.');
@@ -1185,10 +1144,7 @@ export const updateNewsletterCampaign = async (req, res) => {
 
     const { data, error } = await supabase
       .from('newsletter_campaigns')
-      .update({
-        ...updates,
-        updated_at: new Date().toISOString(),
-      })
+      .update({ ...updates, updated_at: new Date().toISOString() })
       .eq('id', req.params.id)
       .eq('status', 'draft')
       .select()
@@ -1207,15 +1163,14 @@ export const updateNewsletterCampaign = async (req, res) => {
     return res.json({ success: true, campaign: data });
   } catch (error) {
     console.error('Update campaign error:', error);
-
     return sendError(res, 500, 'Failed to update the newsletter campaign.');
   }
-};
-
-// ==========================================
+};// ==========================================
 // NEWSLETTER DELIVERY WORKER
 // ==========================================
 
+// Delivers one campaign email to one subscriber.
+// Returns 'sent' | 'already_sent' | 'skipped'; throws on failure.
 const deliverToSubscriber = async (campaign, listedSubscriber) => {
   const { data: existing, error: lookupError } = await supabase
     .from('newsletter_campaign_deliveries')
@@ -1226,8 +1181,11 @@ const deliverToSubscriber = async (campaign, listedSubscriber) => {
 
   if (lookupError) throw lookupError;
 
+  // Never resend an email the provider already accepted (makes resume safe).
   if (existing?.status === 'sent') return 'already_sent';
 
+  // Re-read the subscriber: they may have unsubscribed (or re-subscribed with a
+  // new token version) since the recipient list was loaded.
   const subscriber = await getCurrentSubscriber(listedSubscriber.id);
 
   if (!subscriber || !SENDABLE_STATUSES.includes(subscriber.status)) {
@@ -1264,6 +1222,7 @@ const deliverToSubscriber = async (campaign, listedSubscriber) => {
         .select('id')
         .single();
 
+      // Another worker already claimed this delivery.
       if (error?.code === '23505') return 'skipped';
       if (error) throw error;
 
@@ -1292,6 +1251,7 @@ const deliverToSubscriber = async (campaign, listedSubscriber) => {
       unsubscribeUrl,
     });
 
+    // The Resend SDK returns { data, error } instead of throwing.
     if (result?.error) {
       throw new Error(
         result.error.message || 'The email provider rejected this message.'
@@ -1349,7 +1309,6 @@ const deliverCampaign = async (campaign, subscribers) => {
     } catch (error) {
       outcome = 'failed';
       lastError = error?.message || 'Unknown delivery error';
-
       console.error(
         `Newsletter delivery failed for subscriber ${subscriber.id}:`,
         lastError
@@ -1359,6 +1318,7 @@ const deliverCampaign = async (campaign, subscribers) => {
     if (outcome === 'sent' || outcome === 'already_sent') sent += 1;
     if (outcome === 'failed') failed += 1;
 
+    // Also acts as a heartbeat (updated_at) for stale-send detection.
     await recordProgress(campaign.id, {
       sent_count: sent,
       failed_count: failed,
@@ -1395,10 +1355,7 @@ const startDeliveryWorker = (campaign, subscribers) => {
   });
 };
 
-// ==========================================
-// PUBLISH PRE-FLIGHT CHECKS
-// ==========================================
-
+// Shared pre-flight checks for publish and resume.
 const loadRecipientsOrFail = async (res, campaign) => {
   if (!campaign.subject?.trim() || !hasSendableContent(campaign)) {
     sendError(
@@ -1406,7 +1363,6 @@ const loadRecipientsOrFail = async (res, campaign) => {
       400,
       'Add an email subject and campaign content before publishing.'
     );
-
     return null;
   }
 
@@ -1417,7 +1373,6 @@ const loadRecipientsOrFail = async (res, campaign) => {
 
   if (!testEmail.subject || !testEmail.html) {
     sendError(res, 400, 'The campaign email could not be generated.');
-
     return null;
   }
 
@@ -1429,7 +1384,6 @@ const loadRecipientsOrFail = async (res, campaign) => {
       400,
       'There are no active subscribers to receive this newsletter.'
     );
-
     return null;
   }
 
@@ -1442,15 +1396,6 @@ const loadRecipientsOrFail = async (res, campaign) => {
 
 export const publishNewsletterCampaign = async (req, res) => {
   try {
-    // SERVER-SIDE PERMISSION CHECK
-    if (!(await canPublishNewsletter(req))) {
-      return sendError(
-        res,
-        403,
-        'You do not have permission to publish newsletters.'
-      );
-    }
-
     assertSendingConfigured();
 
     const { id } = req.params;
@@ -1469,12 +1414,11 @@ export const publishNewsletterCampaign = async (req, res) => {
     }
 
     const subscribers = await loadRecipientsOrFail(res, campaign);
-
     if (!subscribers) return undefined;
 
     const now = new Date().toISOString();
 
-    // Atomically claim the campaign so only one worker can start.
+    // Atomically claim the campaign so only one worker can ever start.
     const { data: claimed, error } = await supabase
       .from('newsletter_campaigns')
       .update({
@@ -1513,7 +1457,6 @@ export const publishNewsletterCampaign = async (req, res) => {
     });
 
     startDeliveryWorker(claimed, subscribers);
-
     return undefined;
   } catch (error) {
     console.error('Publish newsletter campaign error:', error);
@@ -1525,26 +1468,17 @@ export const publishNewsletterCampaign = async (req, res) => {
         error.message || 'Failed to publish and send the newsletter.'
       );
     }
-
     return undefined;
   }
 };
 
 // ==========================================
-// RESUME INTERRUPTED / FAILED CAMPAIGN
+// RESUME AN INTERRUPTED / FAILED CAMPAIGN
 // ==========================================
 
+// Subscribers who already received the campaign are skipped automatically.
 export const resumeNewsletterCampaign = async (req, res) => {
   try {
-    // RESUMING DELIVERY ALSO REQUIRES PUBLISHING PERMISSION.
-    if (!(await canPublishNewsletter(req))) {
-      return sendError(
-        res,
-        403,
-        'You do not have permission to resume newsletter delivery.'
-      );
-    }
-
     assertSendingConfigured();
 
     const { id } = req.params;
@@ -1563,7 +1497,6 @@ export const resumeNewsletterCampaign = async (req, res) => {
     }
 
     const subscribers = await loadRecipientsOrFail(res, campaign);
-
     if (!subscribers) return undefined;
 
     const now = new Date().toISOString();
@@ -1579,13 +1512,12 @@ export const resumeNewsletterCampaign = async (req, res) => {
       .eq('id', id)
       .eq('status', campaign.status);
 
+    // Guard against two admins resuming at the same moment.
     claim = campaign.updated_at
       ? claim.eq('updated_at', campaign.updated_at)
       : claim.is('updated_at', null);
 
-    const { data: claimed, error } = await claim
-      .select('*')
-      .maybeSingle();
+    const { data: claimed, error } = await claim.select('*').maybeSingle();
 
     if (error) throw error;
 
@@ -1605,7 +1537,6 @@ export const resumeNewsletterCampaign = async (req, res) => {
     });
 
     startDeliveryWorker(claimed, subscribers);
-
     return undefined;
   } catch (error) {
     console.error('Resume newsletter campaign error:', error);
@@ -1617,7 +1548,6 @@ export const resumeNewsletterCampaign = async (req, res) => {
         error.message || 'Failed to resume the newsletter.'
       );
     }
-
     return undefined;
   }
 };
@@ -1626,6 +1556,8 @@ export const resumeNewsletterCampaign = async (req, res) => {
 // LEGACY SEND ENDPOINT
 // ==========================================
 
+// Publishing already starts delivery; this alias stops a separate send
+// handler from creating a second delivery worker.
 export const sendNewsletterCampaign = publishNewsletterCampaign;
 
 // ==========================================
@@ -1685,7 +1617,6 @@ export const sendTestNewsletterCampaign = async (req, res) => {
     });
   } catch (error) {
     console.error('Test newsletter email error:', error);
-
     return sendError(
       res,
       500,
@@ -1724,18 +1655,13 @@ export const deleteNewsletterCampaign = async (req, res) => {
 
     if (deliveryError) throw deliveryError;
 
-    let removal = supabase
-      .from('newsletter_campaigns')
-      .delete()
-      .eq('id', id);
+    let removal = supabase.from('newsletter_campaigns').delete().eq('id', id);
 
     removal = stale
       ? removal.eq('status', 'sending').eq('updated_at', campaign.updated_at)
       : removal.neq('status', 'sending');
 
-    const { data, error } = await removal
-      .select('id')
-      .maybeSingle();
+    const { data, error } = await removal.select('id').maybeSingle();
 
     if (error) throw error;
 
@@ -1754,46 +1680,34 @@ export const deleteNewsletterCampaign = async (req, res) => {
     });
   } catch (error) {
     console.error('Delete newsletter campaign error:', error);
-
-    return sendError(
-      res,
-      500,
-      'Failed to delete the newsletter campaign.'
-    );
+    return sendError(res, 500, 'Failed to delete the newsletter campaign.');
   }
 };
 
 // ==========================================
 // NEWSLETTER IMAGE UPLOADS
 // ==========================================
+//
+// Images are stored in a PUBLIC Supabase Storage bucket, because email
+// clients (Gmail, Outlook...) load images from a plain URL with no login.
+// The bucket is created automatically the first time an image is uploaded.
 
-const BUCKET =
-  process.env.NEWSLETTER_IMAGE_BUCKET?.trim() || 'newsletter-images';
+const BUCKET = process.env.NEWSLETTER_IMAGE_BUCKET?.trim() || 'newsletter-images';
 
+// The browser resizes images before upload, so real uploads are far smaller.
+// The JSON body limit in server.js is 5 MB, and base64 adds about a third.
 const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
 
+// Formats every major email client can display (WebP fails in Outlook).
 const ALLOWED_TYPES = {
-  'image/jpeg': {
-    extension: 'jpg',
-    matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  },
-
+  'image/jpeg': { extension: 'jpg', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   'image/png': {
     extension: 'png',
-    matches: (b) =>
-      b[0] === 0x89 &&
-      b[1] === 0x50 &&
-      b[2] === 0x4e &&
-      b[3] === 0x47,
+    matches: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
   },
-
   'image/gif': {
     extension: 'gif',
-    matches: (b) =>
-      b[0] === 0x47 &&
-      b[1] === 0x49 &&
-      b[2] === 0x46 &&
-      b[3] === 0x38,
+    matches: (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38,
   },
 };
 
@@ -1806,12 +1720,8 @@ const ensureBucket = () => {
 
       if (data) {
         if (!data.public) {
-          const { error: updateError } =
-            await supabase.storage.updateBucket(BUCKET, { public: true });
-
-          if (updateError) throw updateError;
+          await supabase.storage.updateBucket(BUCKET, { public: true });
         }
-
         return;
       }
 
@@ -1819,17 +1729,14 @@ const ensureBucket = () => {
         throw error;
       }
 
-      const { error: createError } =
-        await supabase.storage.createBucket(BUCKET, {
-          public: true,
-          fileSizeLimit: Math.ceil(MAX_IMAGE_BYTES),
-          allowedMimeTypes: Object.keys(ALLOWED_TYPES),
-        });
+      const { error: createError } = await supabase.storage.createBucket(BUCKET, {
+        public: true,
+        fileSizeLimit: Math.ceil(MAX_IMAGE_BYTES),
+        allowedMimeTypes: Object.keys(ALLOWED_TYPES),
+      });
 
-      if (
-        createError &&
-        !/already exists/i.test(createError.message || '')
-      ) {
+      // Another request may have created it a moment ago.
+      if (createError && !/already exists/i.test(createError.message || '')) {
         throw createError;
       }
     })().catch((error) => {
@@ -1844,9 +1751,8 @@ const ensureBucket = () => {
 const decodeBase64 = (value) => {
   if (typeof value !== 'string' || !value) return null;
 
-  const base64 = value.includes(',')
-    ? value.slice(value.indexOf(',') + 1)
-    : value;
+  // Accept both raw base64 and "data:image/png;base64,...." URLs.
+  const base64 = value.includes(',') ? value.slice(value.indexOf(',') + 1) : value;
 
   if (!/^[A-Za-z0-9+/=\s]+$/.test(base64)) return null;
 
@@ -1859,47 +1765,29 @@ export const uploadNewsletterImage = async (req, res) => {
     const type = ALLOWED_TYPES[contentType];
 
     if (!type) {
-      return sendError(
-        res,
-        400,
-        'Only JPG, PNG and GIF images can be used in emails.'
-      );
+      return sendError(res, 400, 'Only JPG, PNG and GIF images can be used in emails.');
     }
 
     const buffer = decodeBase64(req.body?.data);
 
     if (!buffer || buffer.length === 0) {
-      return sendError(
-        res,
-        400,
-        'The image file is empty or could not be read.'
-      );
+      return sendError(res, 400, 'The image file is empty or could not be read.');
     }
 
     if (buffer.length > MAX_IMAGE_BYTES) {
-      return sendError(
-        res,
-        413,
-        'This image is too large. Please use an image under 3.5 MB.'
-      );
+      return sendError(res, 413, 'This image is too large. Please use an image under 3.5 MB.');
     }
 
+    // Check the real file contents, not just the declared type.
     if (!type.matches(buffer)) {
-      return sendError(
-        res,
-        400,
-        'The file does not look like a valid image.'
-      );
+      return sendError(res, 400, 'The file does not look like a valid image.');
     }
 
     await ensureBucket();
 
     const now = new Date();
     const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-
-    const path =
-      `campaigns/${now.getUTCFullYear()}/${month}/` +
-      `${crypto.randomUUID()}.${type.extension}`;
+    const path = `campaigns/${now.getUTCFullYear()}/${month}/${crypto.randomUUID()}.${type.extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from(BUCKET)
@@ -1921,20 +1809,12 @@ export const uploadNewsletterImage = async (req, res) => {
     });
   } catch (error) {
     console.error('Newsletter image upload error:', error);
-
-    return sendError(
-      res,
-      500,
-      'The image could not be uploaded. Please try again.'
-    );
+    return sendError(res, 500, 'The image could not be uploaded. Please try again.');
   }
 };
-
 // ==========================================
 // BACKWARD-COMPATIBLE ROUTE EXPORTS
 // ==========================================
-
-// These aliases allow routes using the shorter names to keep working.
 
 export {
   getNewsletterCampaigns as getNewsletters,

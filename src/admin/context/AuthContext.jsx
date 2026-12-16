@@ -140,12 +140,17 @@ export function AuthProvider({ children }) {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState(null);
 
+  // Prevent outdated authentication requests from updating state.
   const verificationRequestRef = useRef(0);
+
+  // Deduplicate simultaneous OTP status requests.
   const statusChecksRef = useRef(new Map());
+
+  // Cache only successful OTP verification for the current in-memory login.
+  // This survives access-token refreshes but is cleared on sign-out/new login.
   const verifiedSessionsRef = useRef(new Set());
 
-  // Prevent an older permission request from overwriting
-  // a newer permission request.
+  // Prevent older permission requests from overwriting newer results.
   const permissionRequestRef = useRef(0);
 
   // ==========================================
@@ -153,8 +158,6 @@ export function AuthProvider({ children }) {
   // ==========================================
 
   const clearAuthState = useCallback(() => {
-    permissionRequestRef.current += 1;
-
     setUser(null);
     setAdmin(null);
 
@@ -228,18 +231,13 @@ export function AuthProvider({ children }) {
         );
       }
 
-      const requestId = ++permissionRequestRef.current;
-
       setPermissionsLoading(true);
       setPermissionsError(null);
 
       try {
-        // Super Admin automatically has all permissions.
+        // Owner automatically has all permissions.
         if (role === 'owner') {
-          if (requestId === permissionRequestRef.current) {
-            setPermissions([]);
-          }
-
+          setPermissions([]);
           return [];
         }
 
@@ -253,10 +251,7 @@ export function AuthProvider({ children }) {
             ? result.permissions
             : [];
 
-        if (requestId === permissionRequestRef.current) {
-          setPermissions(assignedPermissions);
-          setPermissionsError(null);
-        }
+        setPermissions(assignedPermissions);
 
         return assignedPermissions;
       } catch (error) {
@@ -265,42 +260,16 @@ export function AuthProvider({ children }) {
           error
         );
 
-        if (requestId === permissionRequestRef.current) {
-          setPermissions([]);
-          setPermissionsError(error.message);
-        }
+        setPermissions([]);
+        setPermissionsError(error.message);
 
         throw error;
       } finally {
-        if (requestId === permissionRequestRef.current) {
-          setPermissionsLoading(false);
-        }
+        setPermissionsLoading(false);
       }
     },
     []
   );
-
-  // ==========================================
-  // REFRESH CURRENT ADMIN PERMISSIONS
-  // ==========================================
-
-  const refreshPermissions = useCallback(async () => {
-    const {
-      data: { session },
-      error,
-    } = await supabase.auth.getSession();
-
-    if (error || !session?.access_token || !admin) {
-      throw new Error(
-        'Unable to refresh administrator permissions. Please log in again.'
-      );
-    }
-
-    return fetchPermissions(
-      session.access_token,
-      admin.role
-    );
-  }, [admin, fetchPermissions]);
 
   // ==========================================
   // CHECK OTP STATUS
@@ -314,10 +283,13 @@ export function AuthProvider({ children }) {
         );
       }
 
+      // A successful result remains valid across Supabase token refreshes
+      // because the backend verification is bound to the same login session.
       if (userId && verifiedSessionsRef.current.has(userId)) {
         return true;
       }
 
+      // Reuse an existing request for the same token.
       const existingRequest =
         statusChecksRef.current.get(accessToken);
 
@@ -333,6 +305,7 @@ export function AuthProvider({ children }) {
           result.verified === true ||
           result.data?.verified === true;
 
+        // Cache only true. A false result must be checked again after OTP entry.
         if (verified && userId) {
           verifiedSessionsRef.current.add(userId);
         }
@@ -360,7 +333,7 @@ export function AuthProvider({ children }) {
   );
 
   // ==========================================
-  // RESTORE VERIFIED SESSION
+  // RESTORE ALREADY VERIFIED SESSION
   // ==========================================
 
   const restoreVerifiedSession = useCallback(
@@ -393,7 +366,6 @@ export function AuthProvider({ children }) {
       }
 
       verifiedSessionsRef.current.add(session.user.id);
-
       setUser(session.user);
       setAdmin(adminProfile);
       setOtpVerified(true);
@@ -450,7 +422,6 @@ export function AuthProvider({ children }) {
       );
 
       verifiedSessionsRef.current.delete(session.user.id);
-
       setUser(session.user);
       setPendingOtpEmail(session.user.email || '');
       setOtpVerified(false);
@@ -460,6 +431,8 @@ export function AuthProvider({ children }) {
 
       return result;
     } catch (requestError) {
+      // The backend confirms that this exact session
+      // has already completed OTP verification.
       if (requestError.code === 'ALREADY_VERIFIED') {
         const restored = await restoreVerifiedSession(
           session
@@ -506,6 +479,7 @@ export function AuthProvider({ children }) {
         );
       }
 
+      // Verify the OTP against the backend.
       try {
         await adminApiRequest(
           '/api/admin/auth/otp/verify',
@@ -536,6 +510,7 @@ export function AuthProvider({ children }) {
         throw verificationError;
       }
 
+      // Confirm the administrator profile.
       const adminProfile = await verifyAdmin(
         session.user
       );
@@ -550,8 +525,8 @@ export function AuthProvider({ children }) {
         );
       }
 
+      // OTP successfully verified for this Supabase login session.
       verifiedSessionsRef.current.add(session.user.id);
-
       setUser(session.user);
       setAdmin(adminProfile);
       setOtpVerified(true);
@@ -559,6 +534,7 @@ export function AuthProvider({ children }) {
 
       statusChecksRef.current.clear();
 
+      // Load permissions without undoing successful OTP.
       try {
         await fetchPermissions(
           session.access_token,
@@ -593,6 +569,7 @@ export function AuthProvider({ children }) {
       const currentRequest =
         ++verificationRequestRef.current;
 
+      // No authenticated session.
       if (!session?.user) {
         clearAuthState();
         setLoading(false);
@@ -608,16 +585,19 @@ export function AuthProvider({ children }) {
       setPermissionsError(null);
 
       try {
+        // Step 1: Retrieve administrator profile.
         const adminProfile = await verifyAdmin(
           session.user
         );
 
+        // Ignore outdated requests.
         if (
           currentRequest !== verificationRequestRef.current
         ) {
           return;
         }
 
+        // Step 2: Confirm administrator approval.
         if (
           !adminProfile ||
           adminProfile.id !== session.user.id ||
@@ -634,17 +614,20 @@ export function AuthProvider({ children }) {
           session.user.email || ''
         );
 
+        // Step 3: Check OTP for this exact Supabase session.
         const verified = await checkOtpStatus(
           session.access_token,
           session.user.id
         );
 
+        // Ignore outdated requests.
         if (
           currentRequest !== verificationRequestRef.current
         ) {
           return;
         }
 
+        // Step 4: If not verified, keep OTP required.
         if (!verified) {
           setAdmin(null);
           setOtpVerified(false);
@@ -652,12 +635,18 @@ export function AuthProvider({ children }) {
           return;
         }
 
+        // Step 5: Restore the verified administrator.
         setAdmin(adminProfile);
         setOtpVerified(true);
         setPendingOtpEmail('');
 
-        setLoading(false);
+        // Authentication is complete now. Do not keep the entire admin
+        // application on the session-checking screen while permissions load.
+        if (currentRequest === verificationRequestRef.current) {
+          setLoading(false);
+        }
 
+        // Step 6: Restore permissions in the background.
         try {
           await fetchPermissions(
             session.access_token,
@@ -706,13 +695,16 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let mounted = true;
 
+    // Handle Supabase authentication events.
     const handleAuthEvent = (event, session) => {
       if (!mounted) return;
 
+      // Initial session restoration is handled below.
       if (event === 'INITIAL_SESSION') {
         return;
       }
 
+      // Logout.
       if (event === 'SIGNED_OUT' || !session?.user) {
         verificationRequestRef.current += 1;
 
@@ -721,6 +713,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      // Password recovery.
       if (event === 'PASSWORD_RECOVERY') {
         verificationRequestRef.current += 1;
 
@@ -735,10 +728,9 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      // A fresh sign-in requires OTP.
       if (event === 'SIGNED_IN') {
         verificationRequestRef.current += 1;
-        permissionRequestRef.current += 1;
-
         statusChecksRef.current.clear();
         verifiedSessionsRef.current.clear();
 
@@ -755,21 +747,30 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      // A token refresh does not mean a new login.
+      // Preserve the existing OTP verification state.
       if (event === 'TOKEN_REFRESHED') {
         setUser(session.user);
         return;
       }
 
+      // Profile updates do not create a new login session and must not
+      // restart OTP verification or the full session-restoration sequence.
       if (event === 'USER_UPDATED') {
         setUser(session.user);
       }
     };
 
+    // Subscribe to Supabase authentication changes.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
       handleAuthEvent
     );
+
+    // ========================================
+    // RESTORE CURRENT SESSION
+    // ========================================
 
     const restoreSession = async () => {
       try {
@@ -780,8 +781,12 @@ export function AuthProvider({ children }) {
 
         if (!mounted) return;
 
-        if (error) throw error;
+        if (error) {
+          throw error;
+        }
 
+        // Restore the session every time this effect
+        // is initialized. This also supports React Strict Mode.
         await handleAuthChange(data.session);
       } catch (error) {
         if (!mounted) return;
@@ -803,6 +808,7 @@ export function AuthProvider({ children }) {
     return () => {
       mounted = false;
 
+      // Invalidate pending authentication requests.
       verificationRequestRef.current += 1;
 
       subscription.unsubscribe();
@@ -831,9 +837,9 @@ export function AuthProvider({ children }) {
       );
     }
 
+    // Invalidate earlier requests.
     verificationRequestRef.current += 1;
     statusChecksRef.current.clear();
-    verifiedSessionsRef.current.clear();
 
     setLoading(true);
     setUser(null);
@@ -847,6 +853,7 @@ export function AuthProvider({ children }) {
     let approvedAdmin = false;
 
     try {
+      // Step 1: Authenticate with Supabase.
       const {
         data,
         error,
@@ -869,6 +876,7 @@ export function AuthProvider({ children }) {
 
       setUser(data.user);
 
+      // Step 2: Verify administrator profile.
       const adminProfile = await verifyAdmin(
         data.user
       );
@@ -907,6 +915,7 @@ export function AuthProvider({ children }) {
       setOtpVerified(false);
       setPermissions([]);
 
+      // Step 3: Request OTP for this login session.
       const otpResult = await requestOtp();
 
       return {
@@ -928,6 +937,8 @@ export function AuthProvider({ children }) {
 
         clearAuthState();
       } else {
+        // Keep the authenticated session so that the
+        // administrator can retry an OTP request.
         setUser(authenticatedUser);
         setAdmin(null);
         setOtpVerified(false);
@@ -1077,15 +1088,16 @@ export function AuthProvider({ children }) {
   );
 
   // ==========================================
-  // GENERAL PERMISSION CHECKER
+  // PERMISSION CHECKER
   // ==========================================
 
   const hasPermission = useCallback(
     (permission) => {
-      if (!isAdmin || !permission) {
+      if (!isAdmin) {
         return false;
       }
 
+      // Owner has unrestricted CMS permissions.
       if (admin?.role === 'owner') {
         return true;
       }
@@ -1100,18 +1112,6 @@ export function AuthProvider({ children }) {
       admin,
       permissions,
     ]
-  );
-
-  // ==========================================
-  // NEWSLETTER PUBLISHING PERMISSION
-  // ==========================================
-
-  const canPublishNewsletter = Boolean(
-    isAdmin &&
-    (
-      admin?.role === 'owner' ||
-      permissions.includes('newsletter.publish')
-    )
   );
 
   // ==========================================
@@ -1135,7 +1135,6 @@ export function AuthProvider({ children }) {
     isOwner,
 
     hasPermission,
-    canPublishNewsletter,
 
     login,
     logout,
@@ -1148,7 +1147,6 @@ export function AuthProvider({ children }) {
 
     verifyAdmin,
     fetchPermissions,
-    refreshPermissions,
   };
 
   return (

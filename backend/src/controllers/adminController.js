@@ -1,4 +1,3 @@
-
 import { supabase } from '../config/supabase.js';
 
 const REGISTRATION_REDIRECT =
@@ -151,6 +150,19 @@ const handleControllerError = (res, error, context) => {
 // POST /api/admin/register
 // ==========================================
 
+// This endpoint verifies the Supabase access token.
+//
+// For an invited administrator:
+// - The administrator profile already exists.
+// - The invited user completes their name.
+// - The existing role and pending status are preserved.
+//
+// For a new self-registration:
+// - A new editor profile is created.
+// - The account remains pending owner approval.
+//
+// The browser cannot choose its own role or status.
+
 export const registerAdministratorProfile = async (req, res) => {
   try {
     const user = await getAuthenticatedUser(req);
@@ -193,6 +205,7 @@ export const registerAdministratorProfile = async (req, res) => {
       );
     }
 
+    // Check whether an administrator profile already exists.
     const {
       data: existingAdministrator,
       error: lookupError,
@@ -215,7 +228,10 @@ export const registerAdministratorProfile = async (req, res) => {
       );
     }
 
+    // ======================================
     // INVITED ADMINISTRATOR
+    // ======================================
+
     if (existingAdministrator) {
       const existingEmail = String(
         existingAdministrator.email || ''
@@ -223,6 +239,8 @@ export const registerAdministratorProfile = async (req, res) => {
         .trim()
         .toLowerCase();
 
+      // Ensure the verified Supabase account matches
+      // the email on the administrator invitation.
       if (existingEmail !== normalizedEmail) {
         return sendError(
           res,
@@ -255,6 +273,8 @@ export const registerAdministratorProfile = async (req, res) => {
         );
       }
 
+      // Update only the full name.
+      // Never accept role or status from the browser.
       const {
         data: administrator,
         error: updateError,
@@ -292,7 +312,10 @@ export const registerAdministratorProfile = async (req, res) => {
       });
     }
 
+    // ======================================
     // NEW SELF-REGISTRATION
+    // ======================================
+
     const {
       data: administrator,
       error: insertError,
@@ -416,6 +439,12 @@ export const getMyPermissions = async (req, res) => {
 // ==========================================
 // INVITE ADMINISTRATOR
 // POST /api/admin/invitations
+//
+// REQUIRED:
+// email
+// role
+//
+// FULL NAME IS NOT REQUIRED AT INVITATION STAGE.
 // ==========================================
 
 export const inviteAdministrator = async (req, res) => {
@@ -452,6 +481,7 @@ export const inviteAdministrator = async (req, res) => {
       );
     }
 
+    // Check for an existing administrator profile.
     const {
       data: existingAdministrator,
       error: lookupError,
@@ -478,6 +508,8 @@ export const inviteAdministrator = async (req, res) => {
       );
     }
 
+    // Send Supabase invitation.
+    // Only email and role are required from the owner.
     const {
       data: invitationData,
       error: invitationError,
@@ -516,6 +548,8 @@ export const inviteAdministrator = async (req, res) => {
       );
     }
 
+    // Create the pending administrator profile.
+    // full_name is completed by the invited user later.
     const {
       data: administrator,
       error: insertError,
@@ -539,6 +573,8 @@ export const inviteAdministrator = async (req, res) => {
         insertError
       );
 
+      // Clean up the Auth account if its profile
+      // could not be created.
       const {
         error: cleanupError,
       } = await supabase.auth.admin.deleteUser(
@@ -930,6 +966,7 @@ export const updateAdministratorPermissions = async (req, res) => {
 
     const submittedPermissions = req.body?.permissions;
 
+    // Validate administrator ID.
     if (!administratorId) {
       return sendError(
         res,
@@ -938,6 +975,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Validate request body.
     if (
       !Array.isArray(submittedPermissions) ||
       submittedPermissions.some(
@@ -951,6 +989,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Normalize permission names and remove duplicates.
     const permissions = [
       ...new Set(
         submittedPermissions.map((permission) =>
@@ -958,12 +997,12 @@ export const updateAdministratorPermissions = async (req, res) => {
         )
       ),
     ];
-
-    const invalidPermissions = permissions.filter(
-      (permission) =>
-        !permission ||
-        !ALLOWED_ADMIN_PERMISSIONS.has(permission)
-    );
+// Validate permissions against the supported allowlist.
+   const invalidPermissions = permissions.filter(
+  (permission) =>
+    !permission ||
+    !ALLOWED_ADMIN_PERMISSIONS.has(permission)
+);
 
     if (invalidPermissions.length > 0) {
       console.error(
@@ -978,6 +1017,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       });
     }
 
+    // Find target administrator.
     const {
       data: target,
       error: targetError,
@@ -1004,6 +1044,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Never modify owner permissions.
     if (target.role === 'owner') {
       return sendError(
         res,
@@ -1012,6 +1053,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Only admin and editor accounts can receive permissions.
     if (!ALLOWED_ROLES.includes(target.role)) {
       return sendError(
         res,
@@ -1020,6 +1062,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Only approved administrators receive permissions.
     if (target.status !== 'approved') {
       return sendError(
         res,
@@ -1028,6 +1071,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       );
     }
 
+    // Read existing permissions.
     const {
       data: currentRecords,
       error: readError,
@@ -1053,6 +1097,7 @@ export const updateAdministratorPermissions = async (req, res) => {
 
     const requestedNames = new Set(permissions);
 
+    // Identify permissions to grant.
     const toInsert = permissions
       .filter(
         (permission) => !currentNames.has(permission)
@@ -1063,12 +1108,14 @@ export const updateAdministratorPermissions = async (req, res) => {
         granted_by: req.admin.id,
       }));
 
+    // Identify permissions to revoke.
     const toDelete = current
       .filter(
         (record) => !requestedNames.has(record.permission)
       )
       .map((record) => record.id);
 
+    // Insert newly granted permissions.
     if (toInsert.length > 0) {
       const {
         error: insertError,
@@ -1086,6 +1133,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       }
     }
 
+    // Delete revoked permissions.
     if (toDelete.length > 0) {
       const {
         error: deleteError,
@@ -1122,6 +1170,7 @@ export const updateAdministratorPermissions = async (req, res) => {
       administratorId,
       permissions,
     });
+
   } catch (error) {
     console.error(
       'Update administrator permissions error:',

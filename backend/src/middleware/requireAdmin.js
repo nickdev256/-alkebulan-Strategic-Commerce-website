@@ -9,7 +9,9 @@ const getSessionId = (token) => {
   try {
     const parts = token.split('.');
 
-    if (parts.length !== 3) return null;
+    if (parts.length !== 3) {
+      return null;
+    }
 
     const payload = JSON.parse(
       Buffer.from(parts[1], 'base64url').toString('utf8')
@@ -17,6 +19,7 @@ const getSessionId = (token) => {
 
     const sessionId = payload.session_id;
 
+    // Supabase session IDs should be UUIDs.
     const uuidPattern =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -31,6 +34,16 @@ const getSessionId = (token) => {
 
 // ==========================================
 // SHARED ADMIN AUTHENTICATION
+//
+// Verifies:
+// 1. Supabase access token
+// 2. Authenticated user
+// 3. Administrator profile
+// 4. Approved administrator status
+// 5. Registered email ownership
+//
+// Does NOT require OTP.
+// Used by OTP endpoints.
 // ==========================================
 
 const authenticateAdmin = async (req, res) => {
@@ -41,6 +54,7 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Authentication required.',
     });
+
     return false;
   }
 
@@ -51,9 +65,11 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Authentication token is missing.',
     });
+
     return false;
   }
 
+  // Verify the token with Supabase.
   const { data: authData, error: authError } =
     await supabase.auth.getUser(token);
 
@@ -62,10 +78,13 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Invalid or expired session.',
     });
+
     return false;
   }
 
   const authenticatedUser = authData.user;
+
+  // Extract the verified login session identifier.
   const sessionId = getSessionId(token);
 
   if (!sessionId) {
@@ -73,9 +92,11 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Invalid administrator login session.',
     });
+
     return false;
   }
 
+  // Retrieve administrator profile.
   const { data: admin, error: adminError } = await supabase
     .from('admin_users')
     .select('id, email, full_name, role, status')
@@ -89,6 +110,7 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Could not verify administrator access.',
     });
+
     return false;
   }
 
@@ -97,17 +119,21 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'This account is not registered as an administrator.',
     });
+
     return false;
   }
 
+  // Only approved administrators can continue.
   if (admin.status !== 'approved') {
     res.status(403).json({
       success: false,
       message: 'Your administrator account is not approved.',
     });
+
     return false;
   }
 
+  // Confirm registered email matches authenticated email.
   const authenticatedEmail =
     authenticatedUser.email?.trim().toLowerCase();
 
@@ -123,17 +149,21 @@ const authenticateAdmin = async (req, res) => {
       success: false,
       message: 'Administrator account verification failed.',
     });
+
     return false;
   }
 
+  // Validate administrator role.
   if (!['owner', 'admin', 'editor'].includes(admin.role)) {
     res.status(403).json({
       success: false,
       message: 'You do not have permission to access this resource.',
     });
+
     return false;
   }
 
+  // Attach verified identity to the request.
   req.user = authenticatedUser;
   req.admin = admin;
   req.accessToken = token;
@@ -144,7 +174,12 @@ const authenticateAdmin = async (req, res) => {
 
 // ==========================================
 // AUTHENTICATED ADMINISTRATOR
-// OTP ENDPOINTS ONLY
+//
+// Does NOT require OTP.
+// ONLY use for:
+// - OTP request
+// - OTP verification
+// - OTP status
 // ==========================================
 
 export const requireAuthenticatedAdmin = async (
@@ -155,11 +190,16 @@ export const requireAuthenticatedAdmin = async (
   try {
     const authenticated = await authenticateAdmin(req, res);
 
-    if (!authenticated) return;
+    if (!authenticated) {
+      return;
+    }
 
     return next();
   } catch (error) {
-    console.error('Administrator authentication error:', error);
+    console.error(
+      'Administrator authentication error:',
+      error
+    );
 
     return res.status(500).json({
       success: false,
@@ -170,14 +210,22 @@ export const requireAuthenticatedAdmin = async (
 
 // ==========================================
 // REQUIRE VERIFIED EMAIL OTP
+//
+// Every protected administrator API
+// must use this middleware.
 // ==========================================
 
 export const requireAdmin = async (req, res, next) => {
   try {
+    // First verify Supabase identity and admin approval.
     const authenticated = await authenticateAdmin(req, res);
 
-    if (!authenticated) return;
+    if (!authenticated) {
+      return;
+    }
 
+    // Find a successfully verified OTP belonging
+    // to this exact user and login session.
     const { data: otpRecord, error: otpError } = await supabase
       .from('admin_login_otp')
       .select('id')
@@ -188,7 +236,10 @@ export const requireAdmin = async (req, res, next) => {
       .maybeSingle();
 
     if (otpError) {
-      console.error('OTP verification lookup failed:', otpError);
+      console.error(
+        'OTP verification lookup failed:',
+        otpError
+      );
 
       return res.status(500).json({
         success: false,
@@ -196,6 +247,7 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
+    // No verified OTP means no administrator API access.
     if (!otpRecord) {
       return res.status(403).json({
         success: false,
@@ -205,9 +257,14 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
+    // OTP verified for this exact login session.
     return next();
+
   } catch (error) {
-    console.error('Admin OTP middleware error:', error);
+    console.error(
+      'Admin OTP middleware error:',
+      error
+    );
 
     return res.status(500).json({
       success: false,
@@ -218,6 +275,8 @@ export const requireAdmin = async (req, res, next) => {
 
 // ==========================================
 // REQUIRE ADMINISTRATOR OR OWNER
+//
+// Use AFTER requireAdmin.
 // ==========================================
 
 export const requireAdminOrOwner = (req, res, next) => {
@@ -236,6 +295,8 @@ export const requireAdminOrOwner = (req, res, next) => {
 
 // ==========================================
 // REQUIRE SUPER ADMIN / OWNER
+//
+// Use AFTER requireAdmin.
 // ==========================================
 
 export const requireOwner = (req, res, next) => {
@@ -251,6 +312,8 @@ export const requireOwner = (req, res, next) => {
 
 // ==========================================
 // REQUIRE A SPECIFIC PERMISSION
+//
+// Use AFTER requireAdmin.
 // ==========================================
 
 export const requirePermission = (permission) => {
@@ -263,6 +326,7 @@ export const requirePermission = (permission) => {
         });
       }
 
+      // Validate permission before checking access.
       if (
         !permission ||
         typeof permission !== 'string' ||
@@ -274,7 +338,7 @@ export const requirePermission = (permission) => {
         });
       }
 
-      // Super Admin automatically has every permission.
+      // Owner has all administrator permissions.
       if (req.admin.role === 'owner') {
         return next();
       }
@@ -290,7 +354,10 @@ export const requirePermission = (permission) => {
         .maybeSingle();
 
       if (error) {
-        console.error('Permission verification failed:', error);
+        console.error(
+          'Permission verification failed:',
+          error
+        );
 
         return res.status(500).json({
           success: false,
@@ -309,8 +376,12 @@ export const requirePermission = (permission) => {
       }
 
       return next();
+
     } catch (error) {
-      console.error('Permission middleware error:', error);
+      console.error(
+        'Permission middleware error:',
+        error
+      );
 
       return res.status(500).json({
         success: false,
