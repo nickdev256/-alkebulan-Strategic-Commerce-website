@@ -101,8 +101,10 @@ const MODULE_GROUPS = [
  * Keep this list aligned with the backend's
  * ALLOWED_ADMIN_PERMISSIONS whitelist.
  *
- * Do not add a permission until the backend supports it.
+ * Every permission listed here is supported
+ * by the backend adminController.js.
  */
+
 const PERMISSION_GROUPS = [
   {
     title: 'Dashboard',
@@ -168,11 +170,22 @@ const PERMISSION_GROUPS = [
   },
   {
     title: 'Newsletter',
-    description: 'Manage newsletter subscribers and campaigns.',
+    description:
+      'Manage newsletter subscribers, create campaigns, edit content, and publish or send newsletters.',
     icon: Megaphone,
     permissions: [
-      { key: 'newsletter.view', label: 'View newsletter' },
-      { key: 'newsletter.manage', label: 'Manage newsletter' },
+      {
+        key: 'newsletter.view',
+        label: 'View newsletter',
+      },
+      {
+        key: 'newsletter.manage',
+        label: 'Create and edit newsletters',
+      },
+      {
+        key: 'newsletter.publish',
+        label: 'Publish and send newsletters',
+      },
     ],
   },
   {
@@ -193,56 +206,128 @@ const MODULE_DETAILS = {
   content: {
     summary: 'Manage the pages, information and content published on the website.',
     icon: Globe,
-    privileges: ['View website pages', 'Create and edit content', 'Manage publishing'],
-    tools: ['Website pages', 'Drafts and published content', 'SEO information', 'Content revisions'],
+    privileges: [
+      'View website pages',
+      'Create and edit content',
+      'Manage publishing',
+    ],
+    tools: [
+      'Website pages',
+      'Drafts and published content',
+      'SEO information',
+      'Content revisions',
+    ],
   },
   services: {
     summary: 'Manage the services presented to website visitors.',
     icon: BriefcaseBusiness,
-    privileges: ['View services', 'Create services', 'Edit services'],
-    tools: ['Service catalogue', 'Service descriptions', 'Categories', 'Visibility controls'],
+    privileges: [
+      'View services',
+      'Create services',
+      'Edit services',
+    ],
+    tools: [
+      'Service catalogue',
+      'Service descriptions',
+      'Categories',
+      'Visibility controls',
+    ],
   },
   portfolio: {
     summary: 'Manage completed projects, case studies and portfolio entries.',
     icon: FileText,
-    privileges: ['View projects', 'Create projects', 'Edit project information'],
-    tools: ['Project catalogue', 'Project categories', 'Featured projects', 'Project images'],
+    privileges: [
+      'View projects',
+      'Create projects',
+      'Edit project information',
+    ],
+    tools: [
+      'Project catalogue',
+      'Project categories',
+      'Featured projects',
+      'Project images',
+    ],
   },
   messages: {
     summary: 'Review enquiries and messages received from website visitors.',
     icon: Mail,
-    privileges: ['View visitor enquiries'],
-    tools: ['Message inbox', 'Enquiry details', 'Received dates', 'Response tracking'],
+    privileges: [
+      'View visitor enquiries',
+    ],
+    tools: [
+      'Message inbox',
+      'Enquiry details',
+      'Received dates',
+      'Response tracking',
+    ],
   },
   media: {
     summary: 'Organise images and documents used throughout the website.',
     icon: Image,
-    privileges: ['View media', 'Upload media', 'Manage media files'],
-    tools: ['Image library', 'Document library', 'File information', 'Alt text'],
+    privileges: [
+      'View media',
+      'Upload media',
+      'Manage media files',
+    ],
+    tools: [
+      'Image library',
+      'Document library',
+      'File information',
+      'Alt text',
+    ],
   },
   audit: {
     summary: 'Review administrative actions and important system events.',
     icon: Activity,
-    privileges: ['View audit records'],
-    tools: ['Administrator activity', 'Permission changes', 'Login events', 'Activity filters'],
+    privileges: [
+      'View audit records',
+    ],
+    tools: [
+      'Administrator activity',
+      'Permission changes',
+      'Login events',
+      'Activity filters',
+    ],
   },
   security: {
     summary: 'Monitor administrator access and supported security controls.',
     icon: Lock,
-    privileges: ['View security information', 'Manage supported security controls'],
-    tools: ['Administrator access', 'OTP verification', 'Session monitoring', 'Security events'],
+    privileges: [
+      'View security information',
+      'Manage supported security controls',
+    ],
+    tools: [
+      'Administrator access',
+      'OTP verification',
+      'Session monitoring',
+      'Security events',
+    ],
   },
   settings: {
     summary: 'Manage website and platform configuration.',
     icon: Settings,
-    privileges: ['Manage system settings'],
-    tools: ['General settings', 'Contact information', 'Social links', 'Platform preferences'],
+    privileges: [
+      'Manage system settings',
+    ],
+    tools: [
+      'General settings',
+      'Contact information',
+      'Social links',
+      'Platform preferences',
+    ],
   },
   reports: {
     summary: 'Review operational information and performance reports.',
     icon: BarChart3,
-    privileges: ['View reports'],
-    tools: ['Administrator reports', 'Newsletter performance', 'Website reports', 'Data exports'],
+    privileges: [
+      'View reports',
+    ],
+    tools: [
+      'Administrator reports',
+      'Newsletter performance',
+      'Website reports',
+      'Data exports',
+    ],
   },
 };
 
@@ -266,16 +351,18 @@ async function getAccessToken() {
   return token;
 }
 
-// Share identical GET requests while they are in progress. This prevents
-// React StrictMode's development-only effect replay from issuing duplicate
-// dashboard requests. Mutating requests are deliberately never deduplicated.
+// Share identical GET requests while they are in progress.
+// Mutating requests are deliberately never deduplicated.
+
 const inFlightRequests = new Map();
 
 function dedupeRequest(key, request) {
   const existingRequest = inFlightRequests.get(key);
+
   if (existingRequest) return existingRequest;
 
   const requestPromise = Promise.resolve().then(request);
+
   inFlightRequests.set(key, requestPromise);
 
   requestPromise.finally(() => {
@@ -291,6 +378,7 @@ function dedupeRequest(key, request) {
 
 async function apiRequest(path, options = {}) {
   const token = await getAccessToken();
+
   const method = String(options.method || 'GET').toUpperCase();
   const isReadRequest = method === 'GET';
 
@@ -325,12 +413,15 @@ async function apiRequest(path, options = {}) {
 
     if (!response.ok || result.success === false) {
       if (response.status === 401) {
-        throw new Error('Your session has expired. Please sign in again.');
+        throw new Error(
+          'Your session has expired. Please sign in again.'
+        );
       }
 
       if (response.status === 403) {
         throw new Error(
-          result.message || 'You do not have permission to perform this action.'
+          result.message ||
+          'You do not have permission to perform this action.'
         );
       }
 
@@ -345,7 +436,10 @@ async function apiRequest(path, options = {}) {
   };
 
   if (isReadRequest) {
-    return dedupeRequest(`${token}:${path}`, executeRequest);
+    return dedupeRequest(
+      `${token}:${path}`,
+      executeRequest
+    );
   }
 
   return executeRequest();
@@ -356,7 +450,10 @@ function extractRows(result, keys = []) {
 
   for (const key of keys) {
     if (Array.isArray(result?.[key])) return result[key];
-    if (Array.isArray(result?.data?.[key])) return result.data[key];
+
+    if (Array.isArray(result?.data?.[key])) {
+      return result.data[key];
+    }
   }
 
   if (Array.isArray(result?.data)) return result.data;
@@ -380,13 +477,18 @@ function displayName(item) {
 }
 
 function getPermissionArray(result) {
-  const values = result?.permissions || result?.data?.permissions || [];
+  const values =
+    result?.permissions ||
+    result?.data?.permissions ||
+    [];
 
   if (!Array.isArray(values)) return [];
 
   return values
     .map(item =>
-      typeof item === 'string' ? item : item?.permission
+      typeof item === 'string'
+        ? item
+        : item?.permission
     )
     .filter(item => ALL_PERMISSIONS.includes(item));
 }
@@ -408,16 +510,13 @@ export default function SuperAdminDashboard() {
   const [team, setTeam] = useState([]);
   const [partners, setPartners] = useState([]);
   const [partnerAccessToken, setPartnerAccessToken] = useState('');
+
   const [subscribers, setSubscribers] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
 
   const [selectedAdminId, setSelectedAdminId] = useState('');
   const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [savedPermissions, setSavedPermissions] = useState([]);
-
-  const [expandedGroups, setExpandedGroups] = useState(
-    PERMISSION_GROUPS.map(group => group.title)
-  );
 
   const [backendHealth, setBackendHealth] = useState(null);
   const [databaseHealth, setDatabaseHealth] = useState('Not checked');
@@ -439,7 +538,8 @@ export default function SuperAdminDashboard() {
 
   const selectedAdmin = useMemo(
     () => admins.find(
-      item => String(getAdminId(item)) === String(selectedAdminId)
+      item =>
+        String(getAdminId(item)) === String(selectedAdminId)
     ),
     [admins, selectedAdminId]
   );
@@ -477,7 +577,9 @@ export default function SuperAdminDashboard() {
 
   const filteredPartners = useMemo(() => {
     const term = search.trim().toLowerCase();
+
     if (!term) return partners;
+
     return partners.filter(item =>
       `${item.name || ''} ${item.partner_type || ''} ${item.location || ''} ${item.domain || ''} ${item.tagline || ''}`
         .toLowerCase()
@@ -507,12 +609,20 @@ export default function SuperAdminDashboard() {
 
   const stats = useMemo(() => ({
     total: admins.length,
-    pending: admins.filter(item => item.status === 'pending').length,
-    approved: admins.filter(item => item.status === 'approved').length,
-    rejected: admins.filter(item => item.status === 'rejected').length,
+    pending: admins.filter(
+      item => item.status === 'pending'
+    ).length,
+    approved: admins.filter(
+      item => item.status === 'approved'
+    ).length,
+    rejected: admins.filter(
+      item => item.status === 'rejected'
+    ).length,
     team: team.length,
     partners: partners.length,
-    publishedPartners: partners.filter(item => item.is_published === true).length,
+    publishedPartners: partners.filter(
+      item => item.is_published === true
+    ).length,
     subscribers: subscribers.length,
     campaigns: campaigns.length,
     publishedCampaigns: campaigns.filter(item =>
@@ -520,7 +630,13 @@ export default function SuperAdminDashboard() {
       item.status === 'published' ||
       item.status === 'sent'
     ).length,
-  }), [admins, team, partners, subscribers, campaigns]);
+  }), [
+    admins,
+    team,
+    partners,
+    subscribers,
+    campaigns,
+  ]);
 
   const notifyError = useCallback(message => {
     setError(message || 'Something went wrong.');
@@ -556,7 +672,8 @@ export default function SuperAdminDashboard() {
       if (
         current &&
         available.some(
-          item => String(getAdminId(item)) === String(current)
+          item =>
+            String(getAdminId(item)) === String(current)
         )
       ) {
         return current;
@@ -584,6 +701,7 @@ export default function SuperAdminDashboard() {
     ]);
 
     setTeam(rows);
+
     return rows;
   }, []);
 
@@ -593,8 +711,15 @@ export default function SuperAdminDashboard() {
 
   const loadPartners = useCallback(async () => {
     const result = await apiRequest('/api/admin/partners');
-    const rows = extractRows(result, ['partners', 'organizations', 'items']);
+
+    const rows = extractRows(result, [
+      'partners',
+      'organizations',
+      'items',
+    ]);
+
     setPartners(rows);
+
     return rows;
   }, []);
 
@@ -613,6 +738,7 @@ export default function SuperAdminDashboard() {
     ]);
 
     setSubscribers(rows);
+
     return rows;
   }, []);
 
@@ -627,6 +753,7 @@ export default function SuperAdminDashboard() {
     ]);
 
     setCampaigns(rows);
+
     return rows;
   }, []);
 
@@ -635,34 +762,44 @@ export default function SuperAdminDashboard() {
   ------------------------------------------------------- */
 
   const loadHealth = useCallback(() => {
-    return dedupeRequest('dashboard-health-check', async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/health`, {
-          method: 'GET',
-          cache: 'no-store',
-          headers: { Accept: 'application/json' },
-        });
+    return dedupeRequest(
+      'dashboard-health-check',
+      async () => {
+        try {
+          const response = await fetch(
+            `${API_URL}/api/health`,
+            {
+              method: 'GET',
+              cache: 'no-store',
+              headers: {
+                Accept: 'application/json',
+              },
+            }
+          );
 
-        if (!response.ok) {
-          throw new Error('Health check failed.');
+          if (!response.ok) {
+            throw new Error('Health check failed.');
+          }
+
+          const result = await response.json();
+
+          setBackendHealth(result);
+
+          setDatabaseHealth(
+            result.database ||
+            result.supabase ||
+            'Backend responded; separate database status unavailable'
+          );
+
+          return result;
+        } catch {
+          setBackendHealth(null);
+          setDatabaseHealth('Connection unavailable');
+
+          throw new Error('Backend health check failed.');
         }
-
-        const result = await response.json();
-
-        setBackendHealth(result);
-        setDatabaseHealth(
-          result.database ||
-          result.supabase ||
-          'Backend responded; separate database status unavailable'
-        );
-
-        return result;
-      } catch {
-        setBackendHealth(null);
-        setDatabaseHealth('Connection unavailable');
-        throw new Error('Backend health check failed.');
       }
-    });
+    );
   }, []);
 
   /* -------------------------------------------------------
@@ -672,7 +809,6 @@ export default function SuperAdminDashboard() {
   const refreshAll = useCallback(() => {
     if (!isOwner) return Promise.resolve();
 
-    // Prevent overlapping full refreshes (including StrictMode effect replay).
     if (refreshInFlightRef.current) {
       return refreshInFlightRef.current;
     }
@@ -692,7 +828,9 @@ export default function SuperAdminDashboard() {
           loadHealth(),
         ]);
 
-        const failed = results.filter(item => item.status === 'rejected');
+        const failed = results.filter(
+          item => item.status === 'rejected'
+        );
 
         if (failed.length) {
           notifyError(
@@ -701,13 +839,17 @@ export default function SuperAdminDashboard() {
         }
       } finally {
         setLoading(false);
-        if (refreshInFlightRef.current === refreshPromise) {
+
+        if (
+          refreshInFlightRef.current === refreshPromise
+        ) {
           refreshInFlightRef.current = null;
         }
       }
     })();
 
     refreshInFlightRef.current = refreshPromise;
+
     return refreshPromise;
   }, [
     isOwner,
@@ -722,11 +864,13 @@ export default function SuperAdminDashboard() {
 
   useEffect(() => {
     if (authLoading || !isOwner) return;
+
     refreshAll();
   }, [authLoading, isOwner, refreshAll]);
 
   useEffect(() => {
     if (authLoading || !isOwner) return;
+
     getAccessToken()
       .then(setPartnerAccessToken)
       .catch(() => setPartnerAccessToken(''));
@@ -764,6 +908,7 @@ export default function SuperAdminDashboard() {
 
       setSelectedPermissions([]);
       setSavedPermissions([]);
+
       notifyError(err.message);
     } finally {
       if (requestId === permissionRequestId.current) {
@@ -780,7 +925,11 @@ export default function SuperAdminDashboard() {
     }
 
     loadPermissions(selectedAdminId);
-  }, [isOwner, selectedAdminId, loadPermissions]);
+  }, [
+    isOwner,
+    selectedAdminId,
+    loadPermissions,
+  ]);
 
   const permissionsChanged =
     selectedPermissions.length !== savedPermissions.length ||
@@ -797,10 +946,12 @@ export default function SuperAdminDashboard() {
   };
 
   const togglePermissionGroup = group => {
-    const keys = group.permissions.map(item => item.key);
+    const keys = group.permissions.map(
+      item => item.key
+    );
 
-    const allSelected = keys.every(key =>
-      selectedPermissions.includes(key)
+    const allSelected = keys.every(
+      key => selectedPermissions.includes(key)
     );
 
     setSelectedPermissions(current =>
@@ -820,6 +971,7 @@ export default function SuperAdminDashboard() {
       notifyError(
         'Only approved non-owner administrators can receive permissions.'
       );
+
       return;
     }
 
@@ -838,7 +990,9 @@ export default function SuperAdminDashboard() {
 
       setSavedPermissions([...selectedPermissions]);
 
-      notifySuccess('Administrator permissions saved successfully.');
+      notifySuccess(
+        'Administrator permissions saved successfully.'
+      );
     } catch (err) {
       notifyError(err.message);
     } finally {
@@ -868,18 +1022,23 @@ export default function SuperAdminDashboard() {
     setSaving(true);
 
     try {
-      await apiRequest('/api/admin/invitations', {
-        method: 'POST',
-        body: JSON.stringify({
-          email,
-          role: inviteRole,
-        }),
-      });
+      await apiRequest(
+        '/api/admin/invitations',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email,
+            role: inviteRole,
+          }),
+        }
+      );
 
       setInviteEmail('');
       setInviteRole('editor');
 
-      notifySuccess(`Invitation submitted for ${email}.`);
+      notifySuccess(
+        `Invitation submitted for ${email}.`
+      );
 
       await loadAdministrators();
     } catch (err) {
@@ -927,8 +1086,6 @@ export default function SuperAdminDashboard() {
      ACCESS CONTROL
   ------------------------------------------------------- */
 
-  // Keep the dashboard visually clean while authentication is resolving.
-  // Do not render protected dashboard content until AuthContext has decided access.
   if (authLoading) {
     return null;
   }
@@ -938,8 +1095,12 @@ export default function SuperAdminDashboard() {
       <main className="super-admin-page">
         <section className="sa-access-denied">
           <Shield size={36} />
+
           <h2>Super Admin access required</h2>
-          <p>This area is restricted to the approved system owner.</p>
+
+          <p>
+            This area is restricted to the approved system owner.
+          </p>
         </section>
       </main>
     );
@@ -948,8 +1109,6 @@ export default function SuperAdminDashboard() {
   const activeModule = MODULES.find(
     item => item.id === activeTab
   );
-
-  const ActiveIcon = activeModule?.icon || LayoutDashboard;
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
@@ -1026,6 +1185,7 @@ export default function SuperAdminDashboard() {
                     }}
                   >
                     <Icon size={18} />
+
                     <span>{module.label}</span>
 
                     {activeTab === module.id && (
@@ -1045,6 +1205,7 @@ export default function SuperAdminDashboard() {
             <ShieldCheck size={16} />
             Secure owner session
           </div>
+
           <small>Alkebulan Administration</small>
         </div>
 
@@ -1059,8 +1220,12 @@ export default function SuperAdminDashboard() {
         <header className="sa-header">
 
           <div className="sa-header-title">
-            <span>CONTROL CENTRE / {activeModule?.label}</span>
+            <span>
+              CONTROL CENTRE / {activeModule?.label}
+            </span>
+
             <h1>{activeModule?.label || 'Dashboard'}</h1>
+
             <p>{today}</p>
           </div>
 
@@ -1070,7 +1235,9 @@ export default function SuperAdminDashboard() {
               backendHealth ? 'connected' : 'disconnected'
             }`}>
               <span />
-              {backendHealth ? 'Backend online' : 'Backend unavailable'}
+              {backendHealth
+                ? 'Backend online'
+                : 'Backend unavailable'}
             </div>
 
             <button
@@ -1095,8 +1262,13 @@ export default function SuperAdminDashboard() {
         {error && (
           <div className="sa-alert sa-alert-error">
             <X size={17} />
+
             <span>{error}</span>
-            <button onClick={() => setError('')} type="button">
+
+            <button
+              onClick={() => setError('')}
+              type="button"
+            >
               <X size={16} />
             </button>
           </div>
@@ -1105,8 +1277,13 @@ export default function SuperAdminDashboard() {
         {notice && (
           <div className="sa-alert sa-alert-success">
             <Check size={17} />
+
             <span>{notice}</span>
-            <button onClick={() => setNotice('')} type="button">
+
+            <button
+              onClick={() => setNotice('')}
+              type="button"
+            >
               <X size={16} />
             </button>
           </div>
@@ -1340,10 +1517,34 @@ export default function SuperAdminDashboard() {
             />
 
             <div className="sa-stat-grid sa-stat-grid-small">
-              <StatCard icon={Users} label="Total" value={stats.total} />
-              <StatCard icon={Clock3} label="Pending" value={stats.pending} tone="orange" />
-              <StatCard icon={UserCheck} label="Approved" value={stats.approved} tone="green" />
-              <StatCard icon={UserX} label="Rejected" value={stats.rejected} tone="red" />
+
+              <StatCard
+                icon={Users}
+                label="Total"
+                value={stats.total}
+              />
+
+              <StatCard
+                icon={Clock3}
+                label="Pending"
+                value={stats.pending}
+                tone="orange"
+              />
+
+              <StatCard
+                icon={UserCheck}
+                label="Approved"
+                value={stats.approved}
+                tone="green"
+              />
+
+              <StatCard
+                icon={UserX}
+                label="Rejected"
+                value={stats.rejected}
+                tone="red"
+              />
+
             </div>
 
             <div className="sa-panel sa-invite-panel">
@@ -1367,7 +1568,9 @@ export default function SuperAdminDashboard() {
                     id="sa-invite-email"
                     type="email"
                     value={inviteEmail}
-                    onChange={event => setInviteEmail(event.target.value)}
+                    onChange={event =>
+                      setInviteEmail(event.target.value)
+                    }
                     placeholder="administrator@example.com"
                     required
                   />
@@ -1381,7 +1584,9 @@ export default function SuperAdminDashboard() {
                   <select
                     id="sa-invite-role"
                     value={inviteRole}
-                    onChange={event => setInviteRole(event.target.value)}
+                    onChange={event =>
+                      setInviteRole(event.target.value)
+                    }
                   >
                     <option value="editor">Editor</option>
                     <option value="admin">Administrator</option>
@@ -1396,6 +1601,7 @@ export default function SuperAdminDashboard() {
                   {saving
                     ? <Loader2 size={16} className="sa-spin" />
                     : <Plus size={16} />}
+
                   Send invitation
                 </button>
 
@@ -1437,6 +1643,7 @@ export default function SuperAdminDashboard() {
                       {filteredAdmins.map(item => {
                         const id = getAdminId(item);
                         const status = item.status || 'unknown';
+
                         const processing =
                           processingAdminId === String(id);
 
@@ -1445,9 +1652,12 @@ export default function SuperAdminDashboard() {
                             <td>
                               <div className="sa-table-person">
                                 <Avatar name={displayName(item)} />
+
                                 <div>
                                   <strong>{displayName(item)}</strong>
-                                  <small>{item.email || 'No email'}</small>
+                                  <small>
+                                    {item.email || 'No email'}
+                                  </small>
                                 </div>
                               </div>
                             </td>
@@ -1473,7 +1683,9 @@ export default function SuperAdminDashboard() {
                                     type="button"
                                     className="sa-approve-button"
                                     disabled={processing}
-                                    onClick={() => updateApproval(id, 'approve')}
+                                    onClick={() =>
+                                      updateApproval(id, 'approve')
+                                    }
                                   >
                                     <Check size={14} />
                                     Approve
@@ -1483,7 +1695,9 @@ export default function SuperAdminDashboard() {
                                     type="button"
                                     className="sa-reject-button"
                                     disabled={processing}
-                                    onClick={() => updateApproval(id, 'reject')}
+                                    onClick={() =>
+                                      updateApproval(id, 'reject')
+                                    }
                                   >
                                     <X size={14} />
                                     Reject
@@ -1526,138 +1740,601 @@ export default function SuperAdminDashboard() {
 
         {activeTab === 'permissions' && (
           <section className="sa-content sa-privilege-page">
+
             <div className="sa-privilege-page-heading">
-              <div className="sa-privilege-title-icon"><ShieldCheck size={31} /></div>
+
+              <div className="sa-privilege-title-icon">
+                <ShieldCheck size={31} />
+              </div>
+
               <div className="sa-privilege-title-copy">
                 <h2>Privilege</h2>
-                <p>Manage administrator roles, permissions, and access control across the platform.</p>
+
+                <p>
+                  Manage administrator roles, permissions, and access
+                  control across the platform.
+                </p>
               </div>
-              <button type="button" className="sa-create-role-button" disabled title="Role creation requires a dedicated backend role-management endpoint.">
-                <Plus size={18} /> Create Role
+
+              <button
+                type="button"
+                className="sa-create-role-button"
+                disabled
+                title="Role creation requires a dedicated backend role-management endpoint."
+              >
+                <Plus size={18} />
+                Create Role
+              </button>
+
+            </div>
+
+            <div
+              className="sa-privilege-tabs"
+              role="tablist"
+              aria-label="Privilege sections"
+            >
+              <button
+                type="button"
+                className="active"
+                role="tab"
+                aria-selected="true"
+              >
+                <BarChart3 size={18} />
+                Overview
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                onClick={() =>
+                  setNotice(
+                    'Role definitions are currently managed by the existing administrator account system.'
+                  )
+                }
+              >
+                <Shield size={18} />
+                Roles
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+              >
+                <KeyRound size={18} />
+                Permissions
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+              >
+                <LayoutDashboard size={18} />
+                Access Matrix
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                onClick={() =>
+                  setNotice(
+                    'Custom access policies are not yet exposed by the backend.'
+                  )
+                }
+              >
+                <FileText size={18} />
+                Policies
               </button>
             </div>
 
-            <div className="sa-privilege-tabs" role="tablist" aria-label="Privilege sections">
-              <button type="button" className="active" role="tab" aria-selected="true"><BarChart3 size={18} />Overview</button>
-              <button type="button" role="tab" aria-selected="false" onClick={() => setNotice('Role definitions are currently managed by the existing administrator account system.')}><Shield size={18} />Roles</button>
-              <button type="button" role="tab" aria-selected="false"><KeyRound size={18} />Permissions</button>
-              <button type="button" role="tab" aria-selected="false"><LayoutDashboard size={18} />Access Matrix</button>
-              <button type="button" role="tab" aria-selected="false" onClick={() => setNotice('Custom access policies are not yet exposed by the backend.')}><FileText size={18} />Policies</button>
-            </div>
-
             <div className="sa-privilege-kpis">
+
               <article className="sa-privilege-kpi">
-                <span className="sa-kpi-icon purple"><Users size={25} /></span>
-                <div><strong>{new Set(admins.map(item => item.role).filter(Boolean)).size}</strong><small>Administrator roles <ChevronDown size={14} /></small></div>
+                <span className="sa-kpi-icon purple">
+                  <Users size={25} />
+                </span>
+
+                <div>
+                  <strong>
+                    {new Set(
+                      admins.map(item => item.role).filter(Boolean)
+                    ).size}
+                  </strong>
+
+                  <small>
+                    Administrator roles
+                    <ChevronDown size={14} />
+                  </small>
+                </div>
               </article>
+
               <article className="sa-privilege-kpi">
-                <span className="sa-kpi-icon orange"><KeyRound size={25} /></span>
-                <div><strong>{ALL_PERMISSIONS.length}</strong><small>Supported permissions <ChevronDown size={14} /></small></div>
+                <span className="sa-kpi-icon orange">
+                  <KeyRound size={25} />
+                </span>
+
+                <div>
+                  <strong>{ALL_PERMISSIONS.length}</strong>
+
+                  <small>
+                    Supported permissions
+                    <ChevronDown size={14} />
+                  </small>
+                </div>
               </article>
+
               <article className="sa-privilege-kpi">
-                <span className="sa-kpi-icon green"><ShieldCheck size={25} /></span>
-                <div><strong>{manageableAdmins.length}</strong><small>Approved administrators <ChevronDown size={14} /></small></div>
+                <span className="sa-kpi-icon green">
+                  <ShieldCheck size={25} />
+                </span>
+
+                <div>
+                  <strong>{manageableAdmins.length}</strong>
+
+                  <small>
+                    Approved administrators
+                    <ChevronDown size={14} />
+                  </small>
+                </div>
               </article>
+
               <article className="sa-privilege-kpi">
-                <span className="sa-kpi-icon violet"><LayoutDashboard size={25} /></span>
-                <div><strong>{PERMISSION_GROUPS.length}</strong><small>Protected modules <ChevronDown size={14} /></small></div>
+                <span className="sa-kpi-icon violet">
+                  <LayoutDashboard size={25} />
+                </span>
+
+                <div>
+                  <strong>{PERMISSION_GROUPS.length}</strong>
+
+                  <small>
+                    Protected modules
+                    <ChevronDown size={14} />
+                  </small>
+                </div>
               </article>
+
             </div>
 
             <div className="sa-privilege-workspace">
+
+              {/* ROLE PANEL */}
+
               <aside className="sa-role-panel">
+
                 <div className="sa-role-panel-heading">
                   <h3>Roles & administrators</h3>
-                  <p>Select an administrator to view or edit their privileges.</p>
+
+                  <p>
+                    Select an administrator to view or edit their privileges.
+                  </p>
                 </div>
-                <div className="sa-role-search"><Search size={16} /><input aria-label="Search administrators" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search roles..." /></div>
+
+                <div className="sa-role-search">
+                  <Search size={16} />
+
+                  <input
+                    aria-label="Search administrators"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                    placeholder="Search roles..."
+                  />
+                </div>
+
                 <div className="sa-role-list">
-                  {manageableAdmins.filter(item => `${displayName(item)} ${item.role || ''} ${item.email || ''}`.toLowerCase().includes(search.toLowerCase())).map(item => {
-                    const id = String(getAdminId(item));
-                    const active = id === String(selectedAdminId);
-                    return (
-                      <button type="button" key={id} className={`sa-role-list-item ${active ? 'active' : ''}`} onClick={() => setSelectedAdminId(id)}>
-                        <span className="sa-role-avatar"><Users size={20} /></span>
-                        <span className="sa-role-item-copy"><strong>{displayName(item)}</strong><small>{item.role || 'Administrator'} · {item.email || 'No email'}</small></span>
-                      </button>
-                    );
-                  })}
-                  {!manageableAdmins.length && <EmptyState text="No approved administrators available." />}
+
+                  {manageableAdmins
+                    .filter(item =>
+                      `${displayName(item)} ${item.role || ''} ${item.email || ''}`
+                        .toLowerCase()
+                        .includes(search.toLowerCase())
+                    )
+                    .map(item => {
+                      const id = String(getAdminId(item));
+
+                      const active =
+                        id === String(selectedAdminId);
+
+                      return (
+                        <button
+                          type="button"
+                          key={id}
+                          className={`sa-role-list-item ${
+                            active ? 'active' : ''
+                          }`}
+                          onClick={() => setSelectedAdminId(id)}
+                        >
+                          <span className="sa-role-avatar">
+                            <Users size={20} />
+                          </span>
+
+                          <span className="sa-role-item-copy">
+                            <strong>{displayName(item)}</strong>
+
+                            <small>
+                              {item.role || 'Administrator'} · {item.email || 'No email'}
+                            </small>
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                  {!manageableAdmins.length && (
+                    <EmptyState text="No approved administrators available." />
+                  )}
+
                 </div>
-                <div className="sa-role-panel-footer"><ShieldCheck size={15} /> Changes apply to the selected administrator</div>
+
+                <div className="sa-role-panel-footer">
+                  <ShieldCheck size={15} />
+                  Changes apply to the selected administrator
+                </div>
+
               </aside>
 
+              {/* PERMISSION MATRIX */}
+
               <section className="sa-matrix-panel">
+
                 <div className="sa-matrix-profile">
-                  <div className="sa-matrix-profile-icon"><Shield size={27} /></div>
-                  <div className="sa-matrix-profile-copy">
-                    <div className="sa-matrix-name-line"><h3>{selectedAdmin ? displayName(selectedAdmin) : 'Select an administrator'}</h3>{selectedAdmin && <span className="sa-system-role-pill">{selectedAdmin.role || 'Administrator'}</span>}</div>
-                    <p>{selectedAdmin ? (selectedAdmin.email || 'Administrator account') : 'Choose an approved administrator from the roles panel.'}</p>
+
+                  <div className="sa-matrix-profile-icon">
+                    <Shield size={27} />
                   </div>
-                  <div className="sa-matrix-profile-actions"><span className={`sa-save-state ${permissionsChanged ? 'pending' : ''}`}>{permissionsChanged ? 'Unsaved changes' : 'Access settings'}</span></div>
+
+                  <div className="sa-matrix-profile-copy">
+
+                    <div className="sa-matrix-name-line">
+                      <h3>
+                        {selectedAdmin
+                          ? displayName(selectedAdmin)
+                          : 'Select an administrator'}
+                      </h3>
+
+                      {selectedAdmin && (
+                        <span className="sa-system-role-pill">
+                          {selectedAdmin.role || 'Administrator'}
+                        </span>
+                      )}
+                    </div>
+
+                    <p>
+                      {selectedAdmin
+                        ? selectedAdmin.email || 'Administrator account'
+                        : 'Choose an approved administrator from the roles panel.'}
+                    </p>
+
+                  </div>
+
+                  <div className="sa-matrix-profile-actions">
+                    <span className={`sa-save-state ${
+                      permissionsChanged ? 'pending' : ''
+                    }`}>
+                      {permissionsChanged
+                        ? 'Unsaved changes'
+                        : 'Access settings'}
+                    </span>
+                  </div>
+
                 </div>
 
                 <div className="sa-matrix-tabs">
-                  <span className="active"><KeyRound size={17} />Permissions</span>
-                  <span><Activity size={17} />Role details</span>
-                  <span><Users size={17} />Assigned users ({selectedAdmin ? 1 : 0})</span>
-                  <span><Clock3 size={17} />Access logs</span>
+                  <span className="active">
+                    <KeyRound size={17} />
+                    Permissions
+                  </span>
+
+                  <span>
+                    <Activity size={17} />
+                    Role details
+                  </span>
+
+                  <span>
+                    <Users size={17} />
+                    Assigned users ({selectedAdmin ? 1 : 0})
+                  </span>
+
+                  <span>
+                    <Clock3 size={17} />
+                    Access logs
+                  </span>
                 </div>
 
                 {!selectedAdminId ? (
-                  <div className="sa-matrix-empty"><EmptyState text="Select an approved administrator to manage permissions." /></div>
-                ) : permissionsLoading ? <Loading /> : !selectedAdmin ? (
-                  <div className="sa-matrix-empty"><EmptyState text="Administrator not found." /></div>
+                  <div className="sa-matrix-empty">
+                    <EmptyState text="Select an approved administrator to manage permissions." />
+                  </div>
+                ) : permissionsLoading ? (
+                  <Loading />
+                ) : !selectedAdmin ? (
+                  <div className="sa-matrix-empty">
+                    <EmptyState text="Administrator not found." />
+                  </div>
                 ) : (
                   <>
+
                     <div className="sa-matrix-toolbar">
-                      <div><h3>Module permissions</h3><p>Toggle the access level allowed for each module and feature.</p></div>
-                      <div className="sa-matrix-actions">
-                        <button type="button" onClick={() => setSelectedPermissions([...ALL_PERMISSIONS])}><Check size={15} />Allow all</button>
-                        <button type="button" onClick={() => setSelectedPermissions([])}><X size={15} />Deny all</button>
-                        <button type="button" disabled={!permissionsChanged || saving} onClick={() => { setSelectedPermissions([...savedPermissions]); setError(''); setNotice('Unsaved changes discarded.'); }}><RefreshCw size={15} />Reset</button>
+
+                      <div>
+                        <h3>Module permissions</h3>
+
+                        <p>
+                          Toggle the access level allowed for each module and feature.
+                        </p>
                       </div>
+
+                      <div className="sa-matrix-actions">
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedPermissions([...ALL_PERMISSIONS])
+                          }
+                        >
+                          <Check size={15} />
+                          Allow all
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPermissions([])}
+                        >
+                          <X size={15} />
+                          Deny all
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!permissionsChanged || saving}
+                          onClick={() => {
+                            setSelectedPermissions([...savedPermissions]);
+                            setError('');
+                            setNotice('Unsaved changes discarded.');
+                          }}
+                        >
+                          <RefreshCw size={15} />
+                          Reset
+                        </button>
+
+                      </div>
+
                     </div>
 
+                    {/* UPDATED PERMISSION MATRIX */}
+
                     <div className="sa-matrix-scroll">
+
                       <table className="sa-permission-matrix">
-                        <thead><tr><th className="sa-matrix-module-col">Module / feature</th><th><Eye size={15} />View</th><th><Plus size={16} />Create</th><th><FileText size={15} />Edit</th><th><Trash2 size={15} />Delete</th><th><Settings size={15} />Manage</th></tr></thead>
+
+                        <thead>
+                          <tr>
+                            <th className="sa-matrix-module-col">
+                              Module / feature
+                            </th>
+
+                            <th>
+                              <Eye size={15} />
+                              View
+                            </th>
+
+                            <th>
+                              <Plus size={16} />
+                              Create
+                            </th>
+
+                            <th>
+                              <FileText size={15} />
+                              Edit
+                            </th>
+
+                            <th>
+                              <Trash2 size={15} />
+                              Delete
+                            </th>
+
+                            <th>
+                              <Settings size={15} />
+                              Manage
+                            </th>
+
+                            <th className="sa-publish-column">
+                              <Send size={15} />
+                              Publish / Send
+                            </th>
+                          </tr>
+                        </thead>
+
                         <tbody>
+
                           {PERMISSION_GROUPS.map(group => {
                             const GroupIcon = group.icon;
-                            const viewKey = group.permissions.find(item => item.key.endsWith('.view'))?.key;
-                            const manageKey = group.permissions.find(item => item.key.endsWith('.manage'))?.key;
-                            const deleteKey = group.permissions.find(item => item.key.endsWith('.delete'))?.key;
-                            const toggleCell = (key, label) => key ? (
-                              <label className="sa-matrix-switch" title={`${selectedPermissions.includes(key) ? 'Revoke' : 'Grant'} ${label}`}><input type="checkbox" checked={selectedPermissions.includes(key)} onChange={() => togglePermission(key)} /><span /></label>
-                            ) : <span className="sa-matrix-unavailable" title={`${label} permission is not supported by the current backend.`}>—</span>;
+
+                            const viewKey = group.permissions.find(
+                              item => item.key.endsWith('.view')
+                            )?.key;
+
+                            const manageKey = group.permissions.find(
+                              item => item.key.endsWith('.manage')
+                            )?.key;
+
+                            const deleteKey = group.permissions.find(
+                              item => item.key.endsWith('.delete')
+                            )?.key;
+
+                            const publishKey = group.permissions.find(
+                              item => item.key.endsWith('.publish')
+                            )?.key;
+
+                            const toggleCell = (key, label) => {
+                              if (!key) {
+                                return (
+                                  <span
+                                    className="sa-matrix-unavailable"
+                                    title={`${label} permission is not supported by the current backend.`}
+                                  >
+                                    —
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <label
+                                  className="sa-matrix-switch"
+                                  title={`${
+                                    selectedPermissions.includes(key)
+                                      ? 'Revoke'
+                                      : 'Grant'
+                                  } ${label}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedPermissions.includes(key)}
+                                    onChange={() => togglePermission(key)}
+                                  />
+
+                                  <span />
+                                </label>
+                              );
+                            };
+
                             return (
                               <tr key={group.title}>
-                                <td><div className="sa-matrix-module"><span><GroupIcon size={20} /></span><div><strong>{group.title}</strong><small>{group.description}</small></div></div></td>
-                                <td>{toggleCell(viewKey, `${group.title} view`)}</td>
-                                <td><span className="sa-matrix-unavailable" title="Create permission is not supported by the current backend.">—</span></td>
-                                <td><span className="sa-matrix-unavailable" title="Edit permission is not supported by the current backend.">—</span></td>
-                                <td>{toggleCell(deleteKey, `${group.title} delete`)}</td>
-                                <td>{toggleCell(manageKey, `${group.title} manage`)}</td>
+
+                                <td>
+                                  <div className="sa-matrix-module">
+
+                                    <span>
+                                      <GroupIcon size={20} />
+                                    </span>
+
+                                    <div>
+                                      <strong>{group.title}</strong>
+                                      <small>{group.description}</small>
+                                    </div>
+
+                                  </div>
+                                </td>
+
+                                <td>
+                                  {toggleCell(
+                                    viewKey,
+                                    `${group.title} view`
+                                  )}
+                                </td>
+
+                                <td>
+                                  <span
+                                    className="sa-matrix-unavailable"
+                                    title="Create permission is not supported by the current backend."
+                                  >
+                                    —
+                                  </span>
+                                </td>
+
+                                <td>
+                                  <span
+                                    className="sa-matrix-unavailable"
+                                    title="Edit permission is not supported by the current backend."
+                                  >
+                                    —
+                                  </span>
+                                </td>
+
+                                <td>
+                                  {toggleCell(
+                                    deleteKey,
+                                    `${group.title} delete`
+                                  )}
+                                </td>
+
+                                <td>
+                                  {toggleCell(
+                                    manageKey,
+                                    `${group.title} manage`
+                                  )}
+                                </td>
+
+                                <td className="sa-publish-column">
+                                  {toggleCell(
+                                    publishKey,
+                                    `${group.title} publish and send`
+                                  )}
+                                </td>
+
                               </tr>
                             );
                           })}
+
                         </tbody>
+
                       </table>
+
                     </div>
 
-                    <div className="sa-matrix-footnote"><Lock size={14} /> Create and Edit are disabled until separate permissions are implemented and approved by the backend.</div>
-                    <div className="sa-matrix-footer">
-                      <div><strong>{selectedPermissions.length} of {ALL_PERMISSIONS.length} permissions granted</strong><small>{permissionsChanged ? 'Review and save your changes.' : 'Permissions are currently up to date.'}</small></div>
-                      <div className="sa-matrix-footer-actions">
-                        <button type="button" className="sa-matrix-cancel" disabled={!permissionsChanged || saving} onClick={() => { setSelectedPermissions([...savedPermissions]); setError(''); setNotice('Unsaved changes discarded.'); }}>Cancel</button>
-                        <button type="button" className="sa-matrix-save" disabled={!permissionsChanged || saving} onClick={savePermissions}>{saving ? <Loader2 size={16} className="sa-spin" /> : <Check size={16} />}Save permissions</button>
-                      </div>
+                    <div className="sa-matrix-footnote">
+                      <Lock size={14} />
+
+                      Create and Edit remain disabled until separate
+                      permissions are supported by the backend.
+                      Publish / Send is available for modules with
+                      an explicitly supported publishing permission.
                     </div>
+
+                    <div className="sa-matrix-footer">
+
+                      <div>
+                        <strong>
+                          {selectedPermissions.length} of {ALL_PERMISSIONS.length} permissions granted
+                        </strong>
+
+                        <small>
+                          {permissionsChanged
+                            ? 'Review and save your changes.'
+                            : 'Permissions are currently up to date.'}
+                        </small>
+                      </div>
+
+                      <div className="sa-matrix-footer-actions">
+
+                        <button
+                          type="button"
+                          className="sa-matrix-cancel"
+                          disabled={!permissionsChanged || saving}
+                          onClick={() => {
+                            setSelectedPermissions([...savedPermissions]);
+                            setError('');
+                            setNotice('Unsaved changes discarded.');
+                          }}
+                        >
+                          Cancel
+                        </button>
+
+                        <button
+                          type="button"
+                          className="sa-matrix-save"
+                          disabled={!permissionsChanged || saving}
+                          onClick={savePermissions}
+                        >
+                          {saving
+                            ? <Loader2 size={16} className="sa-spin" />
+                            : <Check size={16} />}
+
+                          Save permissions
+                        </button>
+
+                      </div>
+
+                    </div>
+
                   </>
                 )}
+
               </section>
+
             </div>
+
           </section>
         )}
 
@@ -1674,12 +2351,17 @@ export default function SuperAdminDashboard() {
             <div className="sa-panel">
 
               <div className="sa-table-heading">
+
                 <PanelTitle
                   title="Team members"
                   subtitle={`${filteredTeam.length} records`}
                 />
 
-                <SearchBox value={search} onChange={setSearch} />
+                <SearchBox
+                  value={search}
+                  onChange={setSearch}
+                />
+
               </div>
 
               {filteredTeam.length ? (
@@ -1697,44 +2379,77 @@ export default function SuperAdminDashboard() {
 
         {activeTab === 'partners' && (
           <section className="sa-content">
+
             <SectionTitle
               title="Strategic Partners"
               description="Manage partner organisations, profiles, logos, publication settings and strategic alliance information."
             />
 
             <div className="sa-stat-grid sa-stat-grid-small">
-              <StatCard icon={Globe} label="Total partners" value={stats.partners} tone="blue" />
-              <StatCard icon={Eye} label="Published" value={stats.publishedPartners} tone="green" />
-              <StatCard icon={Clock3} label="Unpublished" value={stats.partners - stats.publishedPartners} tone="orange" />
+
+              <StatCard
+                icon={Globe}
+                label="Total partners"
+                value={stats.partners}
+                tone="blue"
+              />
+
+              <StatCard
+                icon={Eye}
+                label="Published"
+                value={stats.publishedPartners}
+                tone="green"
+              />
+
+              <StatCard
+                icon={Clock3}
+                label="Unpublished"
+                value={stats.partners - stats.publishedPartners}
+                tone="orange"
+              />
+
             </div>
 
             <div className="sa-panel sa-partners-panel">
+
               <div className="sa-table-heading">
+
                 <PanelTitle
                   title="Partner organisations"
                   subtitle="Create, edit, publish and manage strategic partner profiles."
                 />
-                <SearchBox value={search} onChange={setSearch} />
+
+                <SearchBox
+                  value={search}
+                  onChange={setSearch}
+                />
+
               </div>
 
               <div className="sa-partner-management-shell">
+
                 <PartnerManagement
                   accessToken={partnerAccessToken}
                   apiUrl={API_URL}
                   canManage={Boolean(isOwner)}
                   canView={Boolean(isOwner)}
                 />
+
               </div>
+
             </div>
 
             <div className="sa-information-note">
               <ShieldCheck size={19} />
+
               <p>
-                Strategic partner records are managed through the protected partner API.
-                Published records can be consumed by the public website while unpublished
+                Strategic partner records are managed through the
+                protected partner API. Published records can be
+                consumed by the public website while unpublished
                 records remain available only inside administration.
               </p>
             </div>
+
           </section>
         )}
 
@@ -1775,12 +2490,17 @@ export default function SuperAdminDashboard() {
             <div className="sa-panel">
 
               <div className="sa-table-heading">
+
                 <PanelTitle
                   title="Subscribers"
                   subtitle="Newsletter subscriber records"
                 />
 
-                <SearchBox value={search} onChange={setSearch} />
+                <SearchBox
+                  value={search}
+                  onChange={setSearch}
+                />
+
               </div>
 
               {filteredSubscribers.length ? (
@@ -1808,6 +2528,7 @@ export default function SuperAdminDashboard() {
 
             <div className="sa-information-note">
               <ShieldCheck size={19} />
+
               <p>
                 Campaign creation, publishing and sending must continue
                 through your protected newsletter API routes. This
@@ -1910,9 +2631,15 @@ function PanelTitle({ title, subtitle }) {
   );
 }
 
-function StatCard({ icon: Icon, label, value, tone = 'gold' }) {
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  tone = 'gold',
+}) {
   return (
     <article className={`sa-stat-card tone-${tone}`}>
+
       <div className="sa-stat-icon">
         <Icon size={20} />
       </div>
@@ -1920,11 +2647,17 @@ function StatCard({ icon: Icon, label, value, tone = 'gold' }) {
       <span>{label}</span>
 
       <strong>{value ?? '—'}</strong>
+
     </article>
   );
 }
 
-function QuickAction({ icon: Icon, title, description, onClick }) {
+function QuickAction({
+  icon: Icon,
+  title,
+  description,
+  onClick,
+}) {
   return (
     <button
       type="button"
@@ -1945,18 +2678,29 @@ function QuickAction({ icon: Icon, title, description, onClick }) {
   );
 }
 
-function HealthRow({ icon: Icon, label, value, online }) {
+function HealthRow({
+  icon: Icon,
+  label,
+  value,
+  online,
+}) {
   return (
     <div className="sa-health-row">
+
       <span className="sa-health-icon">
         <Icon size={19} />
       </span>
 
-      <span className="sa-health-label">{label}</span>
+      <span className="sa-health-label">
+        {label}
+      </span>
 
       <strong>{value}</strong>
 
-      <span className={`sa-health-dot ${online ? 'online' : ''}`} />
+      <span className={`sa-health-dot ${
+        online ? 'online' : ''
+      }`} />
+
     </div>
   );
 }
@@ -1964,12 +2708,14 @@ function HealthRow({ icon: Icon, label, value, online }) {
 function SummaryRow({ label, value, tone }) {
   return (
     <div className="sa-summary-row">
+
       <span>
         <i className={`sa-summary-dot ${tone}`} />
         {label}
       </span>
 
       <strong>{value}</strong>
+
     </div>
   );
 }
@@ -1995,6 +2741,7 @@ function StatusBadge({ status }) {
 function SearchBox({ value, onChange }) {
   return (
     <div className="sa-search">
+
       <Search size={16} />
 
       <input
@@ -2012,6 +2759,7 @@ function SearchBox({ value, onChange }) {
           <X size={15} />
         </button>
       )}
+
     </div>
   );
 }
@@ -2019,8 +2767,12 @@ function SearchBox({ value, onChange }) {
 function RecordList({ records }) {
   return (
     <div className="sa-record-list">
+
       {records.map((record, index) => {
-        const id = record.id || record.email || index;
+        const id =
+          record.id ||
+          record.email ||
+          index;
 
         const name =
           record.full_name ||
@@ -2038,6 +2790,7 @@ function RecordList({ records }) {
 
         return (
           <article className="sa-record-row" key={id}>
+
             <Avatar name={name} />
 
             <div className="sa-record-identity">
@@ -2048,9 +2801,11 @@ function RecordList({ records }) {
             {record.status && (
               <StatusBadge status={record.status} />
             )}
+
           </article>
         );
       })}
+
     </div>
   );
 }
@@ -2069,7 +2824,9 @@ function ModuleWorkspace({ module, config }) {
 
         <div className="sa-module-hero-copy">
           <span>SUPER ADMIN MODULE</span>
+
           <h2>{module?.label}</h2>
+
           <p>{config.summary}</p>
         </div>
 
@@ -2091,7 +2848,10 @@ function ModuleWorkspace({ module, config }) {
           <div className="sa-module-list">
 
             {config.privileges.map((privilege, index) => (
-              <div className="sa-module-list-item" key={privilege}>
+              <div
+                className="sa-module-list-item"
+                key={privilege}
+              >
                 <span>{index + 1}</span>
                 <strong>{privilege}</strong>
               </div>
@@ -2111,8 +2871,14 @@ function ModuleWorkspace({ module, config }) {
           <div className="sa-capability-grid">
 
             {config.tools.map((tool, index) => (
-              <div className="sa-capability-card" key={tool}>
-                <span>{String(index + 1).padStart(2, '0')}</span>
+              <div
+                className="sa-capability-card"
+                key={tool}
+              >
+                <span>
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+
                 <strong>{tool}</strong>
               </div>
             ))}
@@ -2124,6 +2890,7 @@ function ModuleWorkspace({ module, config }) {
       </div>
 
       <div className="sa-information-note">
+
         <HardDrive size={20} />
 
         <p>
@@ -2132,15 +2899,21 @@ function ModuleWorkspace({ module, config }) {
           Create authenticated API routes, database operations
           and permission checks before enabling real actions.
         </p>
+
       </div>
 
     </section>
   );
 }
 
-function UnavailableFeature({ title, description, icon: Icon = Database }) {
+function UnavailableFeature({
+  title,
+  description,
+  icon: Icon = Database,
+}) {
   return (
     <div className="sa-panel sa-unavailable">
+
       <Icon size={28} />
 
       <span>Not connected yet</span>
@@ -2148,6 +2921,7 @@ function UnavailableFeature({ title, description, icon: Icon = Database }) {
       <h3>{title}</h3>
 
       <p>{description}</p>
+
     </div>
   );
 }
@@ -2155,8 +2929,11 @@ function UnavailableFeature({ title, description, icon: Icon = Database }) {
 function Loading() {
   return (
     <div className="sa-loading">
+
       <Loader2 size={23} className="sa-spin" />
+
       <span>Loading dashboard data...</span>
+
     </div>
   );
 }
@@ -2164,8 +2941,11 @@ function Loading() {
 function EmptyState({ text }) {
   return (
     <div className="sa-empty">
+
       <Database size={24} />
+
       <p>{text}</p>
+
     </div>
   );
 }

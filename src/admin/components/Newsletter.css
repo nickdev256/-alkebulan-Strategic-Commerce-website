@@ -1654,3 +1654,47 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   NEWSLETTER PUBLISH & SEND BUTTON
+========================================================= */
+
+.newsletter-publish-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 13px;
+  min-height: 36px;
+  border: none;
+  border-radius: 5px;
+  background: #0878c9;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.newsletter-publish-send-btn:hover:not(:disabled) {
+  background: #0665aa;
+}
+
+.newsletter-publish-send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.newsletter-publish-send-btn svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .newsletter-publish-send-btn {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+}
