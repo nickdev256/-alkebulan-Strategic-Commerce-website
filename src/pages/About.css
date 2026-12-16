@@ -1,0 +1,902 @@
+/* Full brand logo beside the Company Snapshot text */
+
+.brand-card {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.brand-card img {
+  width: 100%;
+  height: auto;
+}
+
+/* Give the CTA a top gap after the dark section */
+.about-cta-dark .cta-section {
+  padding-top: 96px;
+}
+
+@media (max-width: 640px) {
+  .about-cta-dark .cta-section {
+    padding-top: 64px;
+  }
+}
+
+/* ---------- Who We Are ---------- */
+
+.work-areas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.work-area {
+  padding: 24px;
+}
+
+.work-area .icon-badge {
+  margin-bottom: 16px;
+}
+
+.work-area h3 {
+  font-size: 1.15rem;
+}
+
+/* Four-step process with a gold connecting line */
+.work-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  list-style: none;
+}
+
+.work-steps::before {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold-light), var(--gold), var(--gold-light));
+  opacity: 0.6;
+}
+
+.work-step {
+  position: relative;
+  text-align: center;
+}
+
+.work-step-num {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f3dc9a, var(--gold));
+  color: var(--navy-950);
+  font-size: 1.4rem;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 6px var(--cream),
+    0 10px 24px -8px rgba(201, 162, 74, 0.7);
+  transition: transform 0.3s ease;
+}
+
+.work-step:hover .work-step-num {
+  transform: scale(1.08);
+}
+
+.work-step h3 {
+  margin-bottom: 8px;
+  font-size: 1.3rem;
+  transition: color 0.25s ease;
+}
+
+.work-step:hover h3 {
+  color: var(--gold-hover);
+}
+
+.work-step p {
+  max-width: 260px;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+
+/* Tablets: 2 × 2, no connecting line */
+@media (max-width: 900px) {
+  .work-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 40px;
+  }
+
+  .work-steps::before {
+    display: none;
+  }
+}
+
+/* Phones: a vertical timeline */
+@media (max-width: 560px) {
+  .work-areas {
+    grid-template-columns: 1fr;
+  }
+
+  .work-steps {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .work-steps::before {
+    display: block;
+    top: 28px;
+    bottom: 28px;
+    left: 27px;
+    right: auto;
+    width: 2px;
+    height: auto;
+    background: linear-gradient(180deg, var(--gold-light), var(--gold));
+  }
+
+  .work-step {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 18px;
+    padding-bottom: 28px;
+    text-align: left;
+  }
+
+  .work-step-num {
+    grid-row: span 2;
+    margin: 0;
+  }
+
+  .work-step p {
+    max-width: none;
+    margin: 0;
+  }
+}
+
+.brand-card-caption {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* ---------- Who We Are: markets and sectors ---------- */
+
+.markets-card {
+  padding: 36px;
+  border-radius: 20px;
+  background:
+    var(--navy-900);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.markets-card .eyebrow {
+  color: var(--gold-light);
+}
+
+.market-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-list li {
+  font-family: var(--font-serif);
+  padding: 8px 16px;
+  border: 1px solid rgba(228, 199, 127, 0.4);
+  border-radius: 999px;
+  color: var(--white);
+  font-weight: 600;
+}
+
+.market-list .market-list-more {
+  border-style: dashed;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 400;
+}
+
+/* ---------- Strategic Partners ---------- */
+
+.partner-types {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partner-types .card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+}
+
+.partner-types .icon-badge {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.partner-types h3 {
+  font-size: 1.15rem;
+}
+
+/* ---------- What Sets Us Apart ---------- */
+
+.question-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-grid h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.question-cta a {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  height: 100%;
+  padding: 28px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #f3dc9a, var(--gold));
+  color: var(--navy-950);
+  text-decoration: none;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.question-cta a:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 36px -16px rgba(201, 162, 74, 0.8);
+}
+
+.section--dark .question-cta h3 {
+  color: var(--navy-950);
+  font-size: 1.2rem;
+}
+
+.question-cta span {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1000px) {
+  .question-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .partner-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .question-grid,
+  .partner-types {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .markets-card {
+    padding: 26px 22px;
+  }
+}
+
+/* ---------- Leadership ---------- */
+
+.leader {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  align-items: center;
+  gap: 64px;
+}
+
+.leader-badge {
+  position: relative;
+  padding: 28px;
+  border-radius: 24px;
+  background:
+    var(--navy-900);
+  box-shadow: var(--shadow);
+}
+
+.leader-badge img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+}
+
+.leader-role {
+  margin-top: -8px;
+  color: var(--gold-dark) !important;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Leader's social media icons, under her bio */
+.leader-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leader-social a,
+.leader-social li > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: 0 6px 14px -8px rgba(11, 26, 46, 0.55);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.leader-social svg {
+  display: block;
+  border-radius: 50%;
+}
+
+.leader-social a:hover,
+.leader-social li > span:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px -8px rgba(11, 26, 46, 0.6);
+}
+
+.leader-social a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---------- Who We Are: reach ---------- */
+
+.market-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-list img {
+  width: 22px;
+  height: 15px;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
+.reach-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reach-list li {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.diaspora-card {
+  padding: 36px;
+  border-left: 4px solid var(--gold);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+.diaspora-card p:last-child {
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.7;
+}
+
+/* ---------- What Sets Us Apart: five advantages ---------- */
+
+.advantage-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 3 on the first row, 2 wider ones on the second */
+.advantage-list li {
+  grid-column: span 2;
+}
+
+.advantage-list li:nth-child(4),
+.advantage-list li:nth-child(5) {
+  grid-column: span 3;
+}
+
+.advantage-list .card-number {
+  color: var(--gold-dark);
+}
+
+@media (max-width: 900px) {
+  .leader {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .leader-badge {
+    max-width: 240px;
+  }
+
+  .advantage-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .advantage-list li,
+  .advantage-list li:nth-child(4),
+  .advantage-list li:nth-child(5) {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .diaspora-card {
+    padding: 26px 22px;
+  }
+}
+
+/* ---------- Approach chips (Company Snapshot) ---------- */
+
+.approach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approach-chips li {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--navy-900);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.approach-chips li:hover {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--navy-950);
+  transform: translateY(-2px);
+}
+
+/* ---------- Roles (What Sets Us Apart) ---------- */
+
+.roles {
+  margin-top: 56px;
+  padding-top: 40px;
+  border-top: 1px solid rgba(228, 199, 127, 0.2);
+  text-align: center;
+}
+
+.roles-lead {
+  max-width: 640px;
+  margin: 0 auto 28px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1.075rem;
+}
+
+.roles-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roles-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 18px;
+  border: 1px solid rgba(228, 199, 127, 0.3);
+  border-radius: 16px;
+  color: var(--white);
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+
+.roles-list li:hover {
+  border-color: var(--gold);
+  background: rgba(228, 199, 127, 0.08);
+  transform: translateY(-4px);
+}
+
+.roles-list .icon-badge {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .roles-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .roles-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (hover: none) {
+  .approach-chips li:hover,
+  .roles-list li:hover {
+    transform: none;
+  }
+}
+
+/* ---------- Our Team ---------- */
+
+.leader-badge--photo {
+  padding: 14px;
+}
+
+.leader-badge--photo img {
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 3px solid var(--gold);
+}
+
+.team-group-title {
+  margin: 0 0 18px;
+  color: var(--gold-dark);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.team-grid + .team-group-title {
+  margin-top: 48px;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--white);
+  color: var(--ink);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.team-card:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow);
+  transform: translateY(-4px);
+}
+
+.team-card:has(.team-card-link:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.team-card-photo {
+  overflow: hidden;
+  background: var(--cream);
+}
+
+.team-card-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.team-card:hover .team-card-photo img {
+  transform: scale(1.06);
+}
+
+.team-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 28px;
+}
+
+.team-card-org {
+  color: var(--gold-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.team-card-name {
+  color: var(--navy-900);
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.team-card-role {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.team-card-link {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-dark);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+/* Stretches the button's click area over the whole card */
+.team-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.team-card-link:focus-visible {
+  outline: none;
+}
+
+.team-card:hover .team-card-link {
+  color: var(--gold-hover);
+}
+
+/* Email icon, just below "View profile" (above the card's click layer) */
+.team-card-email {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 40px;
+  height: 40px;
+  margin-top: 8px;
+  border: 1px solid var(--navy-900);
+  border-radius: 50%;
+  color: var(--navy-900);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.team-card-email:hover {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--navy-950);
+}
+
+.team-card-email:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Teaser on Company Snapshot */
+.team-teaser-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 40px;
+  padding: 36px 40px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--cream);
+}
+
+.team-teaser-inner h2 {
+  margin-bottom: 6px;
+  font-size: clamp(1.4rem, 2.6vw, 1.8rem);
+}
+
+.team-teaser-inner p {
+  color: var(--muted);
+}
+
+.team-teaser-inner > div:nth-child(2) {
+  flex: 1;
+  min-width: 220px;
+}
+
+.team-teaser-faces {
+  display: flex;
+}
+
+.team-teaser-faces img {
+  width: 58px;
+  height: 58px;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 6px 14px -6px rgba(11, 26, 46, 0.4);
+}
+
+.team-teaser-faces img + img {
+  margin-left: -14px;
+}
+
+@media (max-width: 1000px) {
+  .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .team-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-card-photo img {
+    aspect-ratio: 1;
+    min-height: 0;
+  }
+
+  .team-card-body {
+    padding: 20px 22px 24px;
+  }
+
+  .team-teaser-inner {
+    padding: 28px 22px;
+  }
+
+  .team-teaser-inner .btn {
+    width: 100%;
+  }
+}
+
+@media (hover: none) {
+  .team-card:hover {
+    transform: none;
+  }
+}
+
+/* Small phones: smaller team faces so the row fits */
+@media (max-width: 420px) {
+  .team-teaser-faces img {
+    width: 42px;
+    height: 42px;
+    border-width: 2px;
+  }
+
+  .team-teaser-faces img + img {
+    margin-left: -12px;
+  }
+}
+
+/* Who we work with (Strategic Partners): two columns on phones, with compact
+   cards so the six partner types sit in a neat 3 x 2 block. */
+@media (max-width: 560px) {
+  .partner-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 12px;
+  }
+
+  .partner-types .card {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-height: 0;
+    padding: 18px 10px;
+    text-align: center;
+  }
+
+  .partner-types .icon-badge {
+    width: 44px;
+    height: 44px;
+  }
+
+  .partner-types .icon-badge svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .partner-types h3 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+}
+
+/* A working email address: a solid gold "Email" button that clearly invites
+   a click. Without an address yet, the envelope stays a faint outline. */
+.team-card-email--live {
+  display: inline-flex;
+  gap: 8px;
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-color: rgba(201, 162, 74, 0.55);
+  border-radius: 999px;
+  background: rgba(228, 199, 127, 0.55);
+  box-shadow: 0 8px 18px -12px rgba(138, 106, 31, 0.55);
+  color: var(--navy-950);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.team-card-email--live:hover,
+.team-card-email--live:focus-visible {
+  border-color: var(--navy-900);
+  background: var(--navy-900);
+  color: var(--gold-light);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 22px -12px rgba(11, 26, 46, 0.8);
+}
+
+/* After a tap: the address has been copied */
+.team-card-email--live.is-copied {
+  border-color: var(--navy-900);
+  background: var(--navy-900);
+  color: var(--gold-light);
+}
+
+.team-card-email--soon {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.team-card-email--soon:hover {
+  border-color: var(--navy-900);
+  background: transparent;
+  color: var(--navy-900);
+}

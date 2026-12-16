@@ -1,0 +1,40 @@
+/* Father Christmas hat on the globe emblem of the navbar logo (ChristmasHat.jsx).
+   Worn like a real hat: the white fur band wraps across the top of the globe,
+   about as wide as the globe is there. The hat is drawn a little shorter than
+   its natural shape so its tip stays inside the header.
+   The emblem is 46px (40px under 380px, 34px under 330px). */
+.xmas-hat {
+  position: absolute;
+  left: -2px;
+  top: -18px;
+  width: 56px;
+  height: 32px;
+  pointer-events: none;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+}
+
+.xmas-hat svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@media (max-width: 380px) {
+  .xmas-hat {
+    left: -2px;
+    top: -17px;
+    width: 49px;
+    height: 29px;
+  }
+}
+
+@media (max-width: 330px) {
+  .xmas-hat {
+    left: -1px;
+    top: -14px;
+    width: 41px;
+    height: 25px;
+  }
+}

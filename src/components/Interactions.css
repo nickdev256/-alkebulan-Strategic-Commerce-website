@@ -1,0 +1,65 @@
+/* ---------- Reading-progress bar ---------- */
+
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1300;
+  height: 3px;
+  pointer-events: none;
+}
+
+.scroll-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-dark), var(--gold), var(--gold-light));
+  box-shadow: 0 0 10px rgba(228, 199, 127, 0.6);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ---------- Back to top ---------- */
+
+.to-top {
+  position: fixed;
+  right: clamp(16px, 3vw, 32px);
+  bottom: clamp(16px, 3vw, 32px);
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(228, 199, 127, 0.45);
+  border-radius: 50%;
+  background: var(--navy-900);
+  color: var(--gold-light);
+  box-shadow: 0 14px 30px -10px rgba(7, 19, 36, 0.6);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px) scale(0.9);
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s, background 0.2s ease, color 0.2s ease;
+}
+
+.to-top.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.to-top:hover {
+  background: var(--gold);
+  color: var(--navy-950);
+}
+
+.to-top:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---------- Photo strips ---------- */
+
+/* Taller than the strip so the photo can drift while scrolling (GSAP) */
+.photo-break img {
+  height: 124%;
+  inset: -12% 0 auto;
+}

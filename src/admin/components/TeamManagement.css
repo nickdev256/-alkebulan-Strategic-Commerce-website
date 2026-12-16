@@ -1,0 +1,23 @@
+/* Team Management create/edit modal */
+.ag-team-modal-backdrop{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.66);backdrop-filter:blur(5px);overflow-y:auto;animation:agTeamModalFadeIn 160ms ease-out}
+.ag-team-modal{position:relative;width:min(920px,100%);max-width:920px;max-height:calc(100vh - 48px);margin:auto;padding:26px;display:grid;gap:18px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #e4e7ec;border-radius:18px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.24);animation:agTeamModalSlideIn 180ms ease-out}
+.ag-team-modal-heading{position:sticky;top:-26px;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:-26px -26px 0;padding:22px 26px 18px;border-bottom:1px solid #edf0f4;background:rgba(255,255,255,.97)}
+.ag-team-modal-heading h3{margin:5px 0 0;color:#172033;font-size:21px;line-height:1.3}
+.ag-team-modal-heading span{color:#667085;font-size:11px;font-weight:750;letter-spacing:.12em}
+.ag-team-modal-close{display:inline-grid;flex:0 0 auto;width:38px;height:38px;place-items:center;border:1px solid #e4e7ec;border-radius:10px;background:#fff;color:#475467;cursor:pointer}
+.ag-team-modal-close:hover:not(:disabled){border-color:#cbd5e1;background:#f8fafc;color:#101828}
+.ag-team-modal-close:disabled{cursor:not-allowed;opacity:.55}
+.ag-team-modal input:not([type=checkbox]):not([type=file]),.ag-team-modal select,.ag-team-modal textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;transition:border-color 150ms,box-shadow 150ms}
+.ag-team-modal input:focus,.ag-team-modal select:focus,.ag-team-modal textarea:focus{outline:none;border-color:#3157a4!important;box-shadow:0 0 0 3px rgba(49,87,164,.12)}
+.ag-team-modal textarea{line-height:1.55}
+.ag-team-modal-actions{position:sticky;bottom:-26px;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin:4px -26px -26px;padding:16px 26px 22px;border-top:1px solid #edf0f4;background:rgba(255,255,255,.97)}
+.ag-team-secondary-button,.ag-team-save-button{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:9px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.ag-team-secondary-button{border:1px solid #d0d5dd;background:#fff;color:#344054}
+.ag-team-secondary-button:hover:not(:disabled){background:#f8fafc}
+.ag-team-save-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 14px rgba(23,54,115,.18)}
+.ag-team-secondary-button:disabled,.ag-team-save-button:disabled{cursor:not-allowed;opacity:.6}
+.ag-team-modal button:focus-visible{outline:3px solid rgba(49,87,164,.25);outline-offset:2px}
+@keyframes agTeamModalFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes agTeamModalSlideIn{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:640px){.ag-team-modal-backdrop{align-items:flex-end;padding:0}.ag-team-modal{width:100%;max-width:none;max-height:94vh;padding:18px;border-radius:18px 18px 0 0}.ag-team-modal-heading{top:-18px;margin:-18px -18px 0;padding:17px 18px 14px}.ag-team-modal-heading h3{font-size:18px}.ag-team-modal-actions{bottom:-18px;margin:4px -18px -18px;padding:13px 18px 18px}.ag-team-modal-actions button{flex:1 1 130px}}
+@media(prefers-reduced-motion:reduce){.ag-team-modal-backdrop,.ag-team-modal{animation:none}.ag-team-modal button{transition:none}}

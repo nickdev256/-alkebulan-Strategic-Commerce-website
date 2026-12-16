@@ -1,0 +1,71 @@
+.photo-break {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(320px, 52vh, 560px);
+  overflow: hidden;
+  background: var(--navy-950);
+}
+
+.photo-break img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Navy shade, deepest behind the caption (bottom and left), so the words
+   stay readable on bright photos */
+.photo-break::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgba(6, 15, 28, 0.92) 0%, rgba(6, 15, 28, 0.7) 40%, rgba(6, 15, 28, 0.25) 75%, rgba(6, 15, 28, 0.1) 100%),
+    linear-gradient(90deg, rgba(6, 15, 28, 0.85) 0%, rgba(6, 15, 28, 0.6) 35%, rgba(6, 15, 28, 0.1) 70%, transparent 100%);
+}
+
+.photo-break-caption {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding-top: 48px;
+  padding-bottom: 56px;
+}
+
+.photo-break-caption .eyebrow {
+  color: var(--gold-light);
+}
+
+.photo-break-title {
+  max-width: 720px;
+  font-family: var(--font-serif);
+  color: var(--white);
+  font-size: clamp(1.7rem, 3.6vw, 2.8rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), 0 4px 24px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 600px) {
+  .photo-break {
+    min-height: 300px;
+  }
+
+  /* Phones: the caption fills the width, so shade the whole photo evenly */
+  .photo-break::after {
+    background: linear-gradient(0deg, rgba(6, 15, 28, 0.92) 0%, rgba(6, 15, 28, 0.72) 55%, rgba(6, 15, 28, 0.45) 100%);
+  }
+
+  .photo-break-caption {
+    padding-bottom: 36px;
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .photo-break img {
+    transform: none;
+    transition: none;
+  }
+}
