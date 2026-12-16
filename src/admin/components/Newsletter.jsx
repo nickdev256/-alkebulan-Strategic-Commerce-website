@@ -2590,7 +2590,7 @@ export default function Newsletter({ accessToken }) {
                               )}
                             </button>
 
-                            {/* PUBLISH & SEND */}
+                            {/* PUBLISH & SEND - ICON ONLY */}
                             {canPublishNewsletter && (
                               <button
                                 type="button"
@@ -2605,20 +2605,12 @@ export default function Newsletter({ accessToken }) {
                                 {isBusy(
                                   `publish-${campaign.id}`
                                 ) ? (
-                                  <>
-                                    <Loader2
-                                      size={16}
-                                      className="spin"
-                                    />
-                                    <span>Publishing...</span>
-                                  </>
+                                  <Loader2
+                                    size={16}
+                                    className="spin"
+                                  />
                                 ) : (
-                                  <>
-                                    <Send size={16} />
-                                    <span>
-                                      Publish &amp; Send
-                                    </span>
-                                  </>
+                                  <Send size={16} />
                                 )}
                               </button>
                             )}
