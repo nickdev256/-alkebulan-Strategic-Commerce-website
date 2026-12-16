@@ -155,25 +155,25 @@ router.delete(
 
 router.post(
   '/admin/campaigns/:id/publish',
-  requirePermission('newsletter.send'),
+  requirePermission('newsletter.publish'),
   publishNewsletterCampaign
 );
 
 router.post(
   '/admin/campaigns/:id/send',
-  requirePermission('newsletter.send'),
+  requirePermission('newsletter.publish'),
   sendNewsletterCampaign
 );
 
 router.post(
   '/admin/campaigns/:id/resume',
-  requirePermission('newsletter.send'),
+  requirePermission('newsletter.publish'),
   resumeNewsletterCampaign
 );
 
 router.post(
   '/admin/campaigns/:id/test',
-  requirePermission('newsletter.send'),
+  requirePermission('newsletter.publish'),
   sendTestNewsletterCampaign
 );
 
