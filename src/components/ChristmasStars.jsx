@@ -3,18 +3,33 @@ import { gsap } from 'gsap';
 import { isChristmasSeason } from '../lib/season.js';
 import './ChristmasStars.css';
 
-// Christmas stars for the Home page (GSAP).
-// - gold stars fall from the top of the screen to the bottom, swaying,
-//   turning and twinkling as they go, then start again from the top
+// Christmas decorations falling over the Home page (GSAP).
+// - snowflakes, gold stars, small gifts and little Christmas trees fall from
+//   the top of the screen to the bottom, swaying as they go, then start
+//   again from the top
+// - stars spin and twinkle; snowflakes turn slowly; gifts and trees only
+//   wobble, so they stay the right way up
 // - now and then a shooting star flies across the top of the screen
 //
 // Only shown in the Christmas season (1st December to 6th January), so it
 // switches itself off afterwards. Nothing can be clicked or covered by it,
 // and visitors who ask for less motion don't see it at all.
 
-const STAR_COUNT_DESKTOP = 26;
-const STAR_COUNT_PHONE = 12;
+const ITEM_COUNT_DESKTOP = 40;
+const ITEM_COUNT_PHONE = 20;
 
+// The mix repeats in this order, so phones (which show only the first
+// items) still get a bit of everything: half snowflakes, a quarter stars,
+// and the rest gifts and trees.
+const PATTERN = ['snow', 'star', 'snow', 'gift', 'snow', 'star', 'tree', 'snow'];
+
+// Size range in pixels for each kind
+const SIZES = {
+  snow: [9, 18],
+  star: [7, 15],
+  gift: [12, 18],
+  tree: [13, 20],
+};
 
 function Star() {
   return (
@@ -23,6 +38,50 @@ function Star() {
     </svg>
   );
 }
+
+function Snowflake() {
+  // Six arms, each with a small V near its tip
+  const arm = 'M12 12V2.5M12 6l-2.6-2.4M12 6l2.6-2.4';
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round">
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <path key={angle} d={arm} transform={`rotate(${angle} 12 12)`} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+function Gift() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {/* Box and lid */}
+      <rect x="3.5" y="10" width="17" height="11.5" rx="1.5" fill="#d62f2f" />
+      <rect x="2.5" y="7" width="19" height="4.5" rx="1.2" fill="#ef4b3f" />
+      {/* Gold ribbon and bow */}
+      <rect x="10.6" y="7" width="2.8" height="14.5" fill="#f2c84b" />
+      <path d="M12 7c-1.6-3.4-5.6-3.6-5.2-1.2C7.1 7.4 10 7.2 12 7zM12 7c1.6-3.4 5.6-3.6 5.2-1.2C16.9 7.4 14 7.2 12 7z" fill="#f2c84b" />
+    </svg>
+  );
+}
+
+function Tree() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {/* Three tiers, a trunk and a gold star on top */}
+      <path d="M12 3.5l5 6h-2.4l4.2 5.2h-2.6l4 5H3.8l4-5H5.2l4.2-5.2H7z" fill="#2fa65a" />
+      <rect x="10.6" y="19.6" width="2.8" height="3" rx="0.6" fill="#8a5a2b" />
+      <path d="M12 0.6l.9 1.9 2 .2-1.5 1.4.4 2L12 5l-1.8 1.1.4-2-1.5-1.4 2-.2z" fill="#f7c948" />
+      {/* Baubles */}
+      <circle cx="10" cy="12" r="0.9" fill="#ff5a5a" />
+      <circle cx="14.2" cy="15.6" r="0.9" fill="#f7c948" />
+      <circle cx="9.4" cy="17.4" r="0.9" fill="#7fd3ff" />
+    </svg>
+  );
+}
+
+const SHAPES = { snow: Snowflake, star: Star, gift: Gift, tree: Tree };
 
 function ChristmasStars() {
   const layerRef = useRef(null);
@@ -34,55 +93,79 @@ function ChristmasStars() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const ctx = gsap.context(() => {
-      const stars = gsap.utils.toArray('.xmas-star', layer);
+      const items = gsap.utils.toArray('.xmas-star', layer);
       const phone = window.innerWidth < 760;
 
-      stars.forEach((star, index) => {
-        // Fewer stars on phones
-        if (phone && index >= STAR_COUNT_PHONE) {
-          star.style.display = 'none';
+      items.forEach((item, index) => {
+        // Fewer decorations on phones
+        if (phone && index >= ITEM_COUNT_PHONE) {
+          item.style.display = 'none';
           return;
         }
 
-        const inner = star.firstElementChild;
-        const size = gsap.utils.random(7, 16, 1);
-        gsap.set(star, { width: size, height: size });
+        const kind = item.dataset.kind;
+        const inner = item.firstElementChild;
+        const size = gsap.utils.random(SIZES[kind][0], SIZES[kind][1], 1);
+        gsap.set(item, { width: size, height: size });
 
-        // Sway, turn and twinkle all the time (on the inner star)
+        // Sway from side to side all the time (snow drifts the most)
         gsap.to(inner, {
-          x: () => gsap.utils.random(-50, 50),
+          x: () => gsap.utils.random(kind === 'snow' ? -60 : -40, kind === 'snow' ? 60 : 40),
           duration: gsap.utils.random(2.2, 4),
           ease: 'sine.inOut',
           yoyo: true,
           repeat: -1,
         });
-        gsap.to(inner, {
-          rotation: gsap.utils.random([-360, 360]),
-          duration: gsap.utils.random(6, 12),
-          ease: 'none',
-          repeat: -1,
-        });
-        gsap.to(inner, {
-          opacity: gsap.utils.random(0.35, 0.6),
-          scale: 0.8,
-          duration: gsap.utils.random(0.6, 1.4),
-          ease: 'sine.inOut',
-          yoyo: true,
-          repeat: -1,
-          delay: gsap.utils.random(0, 2),
-        });
 
-        // Fall from top to bottom, then start again from a new place
+        if (kind === 'gift' || kind === 'tree') {
+          // Gifts and trees rock gently but stay upright
+          gsap.fromTo(
+            inner,
+            { rotation: -14 },
+            {
+              rotation: 14,
+              duration: gsap.utils.random(1.4, 2.4),
+              ease: 'sine.inOut',
+              yoyo: true,
+              repeat: -1,
+            }
+          );
+        } else {
+          // Stars spin; snowflakes turn more slowly
+          gsap.to(inner, {
+            rotation: gsap.utils.random([-360, 360]),
+            duration: kind === 'star' ? gsap.utils.random(6, 12) : gsap.utils.random(10, 18),
+            ease: 'none',
+            repeat: -1,
+          });
+        }
+
+        if (kind === 'star') {
+          // Stars twinkle
+          gsap.to(inner, {
+            opacity: gsap.utils.random(0.35, 0.6),
+            scale: 0.8,
+            duration: gsap.utils.random(0.6, 1.4),
+            ease: 'sine.inOut',
+            yoyo: true,
+            repeat: -1,
+            delay: gsap.utils.random(0, 2),
+          });
+        }
+
+        // Fall from top to bottom, then start again from a new place.
+        // Gifts and trees are a little heavier, so they fall a bit faster.
+        const heavy = kind === 'gift' || kind === 'tree';
         const fall = (firstTime) => {
           const height = window.innerHeight;
-          gsap.set(star, {
+          gsap.set(item, {
             x: gsap.utils.random(0, window.innerWidth - size),
             y: firstTime ? gsap.utils.random(-height, -30) : -40,
-            opacity: gsap.utils.random(0.65, 1),
+            opacity: gsap.utils.random(0.7, 1),
           });
-          gsap.to(star, {
+          gsap.to(item, {
             y: height + 40,
-            duration: gsap.utils.random(8, 16),
+            duration: heavy ? gsap.utils.random(7, 12) : gsap.utils.random(8, 16),
             ease: 'none',
             delay: firstTime ? gsap.utils.random(0, 4) : gsap.utils.random(0, 2),
             onComplete: () => fall(false),
@@ -127,13 +210,17 @@ function ChristmasStars() {
 
   return (
     <div className="xmas-stars" ref={layerRef} aria-hidden="true">
-      {Array.from({ length: STAR_COUNT_DESKTOP }, (_, index) => (
-        <span className="xmas-star" key={index}>
-          <span className="xmas-star-inner">
-            <Star />
+      {Array.from({ length: ITEM_COUNT_DESKTOP }, (_, index) => {
+        const kind = PATTERN[index % PATTERN.length];
+        const Shape = SHAPES[kind];
+        return (
+          <span className={`xmas-star xmas-star--${kind}`} data-kind={kind} key={index}>
+            <span className="xmas-star-inner">
+              <Shape />
+            </span>
           </span>
-        </span>
-      ))}
+        );
+      })}
       <span className="xmas-shooting" />
     </div>
   );

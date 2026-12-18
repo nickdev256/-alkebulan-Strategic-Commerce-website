@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from './Logo.jsx';
 import Icon from './Icon.jsx';
+import ChristmasLights from './ChristmasLights.jsx';
 import { navigation } from '../navigation.js';
 import { setScrollLocked } from '../lib/smoothScroll.js';
 import './Navbar.css';
@@ -83,6 +84,9 @@ export default function Navbar() {
 
   return (
     <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
+      {/* Twinkling fairy lights below the navbar (1st December to 6th January) */}
+      <ChristmasLights />
+
       <div className="container header-inner">
         {/* Father Christmas hat on the emblem (1st December to 6th January) */}
         <Logo hat />
