@@ -631,6 +631,13 @@
   background: var(--cream);
 }
 
+/* Inner layer GSAP drifts and zooms; the photo inside keeps its own hover zoom. */
+.team-card-photo-drift {
+  display: block;
+  height: 100%;
+  will-change: transform;
+}
+
 .team-card-photo img {
   display: block;
   width: 100%;

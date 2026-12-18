@@ -1,5 +1,7 @@
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import PageHero from '../components/PageHero.jsx';
 import CtaBand from '../components/CtaBand.jsx';
@@ -449,11 +451,55 @@ function WhatSetsUsApart() {
 
 /* ---------- Our Team: leadership, team cards, organizational chart ---------- */
 
-function TeamCard({ person, onOpen }) {
+gsap.registerPlugin(ScrollTrigger);
+
+/*
+ * Team photo motion. The cards are drawn again once the admin database
+ * answers, after the page-wide animations have run, so each card animates its
+ * own photo: it wipes open from the corner as the card scrolls into view, then
+ * the portrait keeps drifting and zooming slowly while it is on screen.
+ */
+function useTeamPhotoMotion(cardRef, delay) {
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return undefined;
+    const frame = card.querySelector('.team-card-photo');
+    const drift = card.querySelector('.team-card-photo-drift');
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const reveal = { trigger: card, start: 'top 88%', once: true };
+      gsap.fromTo(
+        frame,
+        { clipPath: 'inset(100% 100% 0% 0%)' },
+        { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.6, delay, ease: 'expo.inOut', scrollTrigger: reveal, clearProps: 'clipPath' },
+      );
+      // Slow "living portrait" loop: a gentle zoom and drift, paused off screen.
+      const loop = gsap
+        .timeline({ repeat: -1, yoyo: true, paused: true, defaults: { ease: 'sine.inOut' } })
+        .fromTo(drift, { scale: 1.32, xPercent: -2, yPercent: 2 }, { scale: 1.08, xPercent: 2, yPercent: -2, duration: 1.8, ease: 'power3.out', immediateRender: true })
+        .to(drift, { scale: 1.12, xPercent: -1.5, yPercent: 1, duration: 7 })
+        .to(drift, { scale: 1.06, xPercent: 1.5, yPercent: -1, duration: 7 });
+      ScrollTrigger.create({
+        trigger: card,
+        start: 'top bottom',
+        end: 'bottom top',
+        onToggle: (self) => (self.isActive ? loop.play() : loop.pause()),
+      });
+    });
+    return () => mm.revert();
+  }, [cardRef, delay]);
+}
+
+function TeamCard({ person, onOpen, index = 0 }) {
+  const cardRef = useRef(null);
+  useTeamPhotoMotion(cardRef, (index % 2) * 0.15);
+
   return (
-    <li className="team-card">
+    <li className="team-card" ref={cardRef}>
       <span className="team-card-photo">
-        <img src={person.photo} alt="" width="800" height="800" loading="lazy" />
+        <span className="team-card-photo-drift">
+          <img src={person.photo} alt="" width="800" height="800" loading="lazy" />
+        </span>
       </span>
       <span className="team-card-body">
         <span className="team-card-org">{person.org}</span>
@@ -595,9 +641,10 @@ function OurTeam() {
 
           <h3 className="team-group-title">Advisory &amp; Executive Team</h3>
           <ul className="team-grid">
-            {advisors.map((person) => (
+            {advisors.map((person, index) => (
               <TeamCard
                 key={person.id || person.name}
+                index={index}
                 person={person}
                 onOpen={setProfile}
               />
@@ -606,9 +653,10 @@ function OurTeam() {
 
           <h3 className="team-group-title">Technology Partner: Eth-Tech Solutions</h3>
           <ul className="team-grid">
-            {techLeads.map((person) => (
+            {techLeads.map((person, index) => (
               <TeamCard
                 key={person.id || person.name}
+                index={index}
                 person={person}
                 onOpen={setProfile}
               />
@@ -617,9 +665,10 @@ function OurTeam() {
 
           <h3 className="team-group-title">Nonprofit Partner: Continental Founders</h3>
           <ul className="team-grid">
-            {cfLeads.map((person) => (
+            {cfLeads.map((person, index) => (
               <TeamCard
                 key={person.id || person.name}
+                index={index}
                 person={person}
                 onOpen={setProfile}
               />

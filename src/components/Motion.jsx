@@ -60,7 +60,7 @@ const WIPE = [
   '.intro-photo-inset',
   '.brand-card img',
   '.leader-badge',
-  '.team-card-photo',
+  // .team-card-photo animates itself (useTeamPhotoMotion in About.jsx).
 ].join(',');
 
 // Headings whose lines rise into view.
