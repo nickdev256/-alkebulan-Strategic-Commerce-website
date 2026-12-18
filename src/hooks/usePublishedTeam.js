@@ -172,16 +172,30 @@ export function usePublishedTeam() {
           (member) => member.is_ceo
         );
 
+        // The CEO has her own card at the top, so she is left out of every
+        // group below it, even when her record's group says "executive" or
+        // "leadership" (otherwise she would appear twice in the chart).
+        const ceoIdentity = normalize(
+          (databaseCeo || fallbackCeo).slug || (databaseCeo || fallbackCeo).name
+        );
+        const ceoName = normalize((databaseCeo || fallbackCeo).name);
+        const teamMembers = mappedMembers.filter(
+          (member) =>
+            !member.is_ceo &&
+            normalize(member.slug || member.name) !== ceoIdentity &&
+            normalize(member.name) !== ceoName
+        );
+
         // Identify each team group.
-        const databaseAdvisors = mappedMembers.filter(
+        const databaseAdvisors = teamMembers.filter(
           (member) => getGroup(member) === 'advisors'
         );
 
-        const databaseTechLeads = mappedMembers.filter(
+        const databaseTechLeads = teamMembers.filter(
           (member) => getGroup(member) === 'techLeads'
         );
 
-        const databaseCfLeads = mappedMembers.filter(
+        const databaseCfLeads = teamMembers.filter(
           (member) => getGroup(member) === 'cfLeads'
         );
 

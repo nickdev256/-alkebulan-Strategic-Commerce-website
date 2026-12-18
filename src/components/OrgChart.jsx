@@ -391,8 +391,11 @@ export default function OrgChart() {
     col(i, units)
   );
 
-  const advisorCols = advisors.map((_, i) =>
-    col(i, advisors.length)
+  // Advisor cards sit two to a row (org-tier--advisors), so one arrow drops
+  // into each column of the first row, however many advisors there are.
+  const advisorColumns = Math.min(advisors.length, 2);
+  const advisorCols = Array.from({ length: advisorColumns }, (_, i) =>
+    col(i, advisorColumns)
   );
 
   return (
