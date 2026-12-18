@@ -102,6 +102,44 @@ function mapMember(member, organizationMap) {
   };
 }
 
+/* ---------- Fill gaps in a database record from the website's own copy ---------- */
+
+// A database record can leave fields empty (no social links, photo, email or
+// responsibilities yet). For those, keep what the website already has in
+// team.js for the same person, so nothing disappears from the page.
+const FILLABLE = ['photo', 'email', 'bio', 'remitTitle', 'remit', 'social', 'org', 'role'];
+
+function isEmpty(value) {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && !value.trim()) ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+function withWebsiteDetails(member, websiteMembers) {
+  const identity = normalize(member.slug || member.name);
+  const name = normalize(member.name);
+  const website = websiteMembers.find(
+    (person) =>
+      normalize(person.slug || person.name) === identity ||
+      normalize(person.name) === name
+  );
+  if (!website) return member;
+
+  const filled = { ...member };
+  FILLABLE.forEach((field) => {
+    if (isEmpty(filled[field]) && !isEmpty(website[field])) {
+      filled[field] = website[field];
+    }
+  });
+  // Keep the email field if the website has it, even when empty, so the
+  // "Email" button logic still knows this person should have one.
+  if (!('email' in filled) && 'email' in website) filled.email = website.email;
+  return filled;
+}
+
 /* ---------- Merge database records with existing website records ---------- */
 
 function mergeMembers(databaseMembers, fallbackMembers) {
@@ -162,9 +200,16 @@ export function usePublishedTeam() {
           ])
         );
 
-        // Convert database records to the existing website format.
+        // Convert database records to the existing website format, keeping
+        // the website's own details for anything the database leaves empty.
+        const websiteMembers = [
+          fallbackCeo,
+          ...fallbackAdvisors,
+          ...fallbackCfLeads,
+          ...fallbackTechLeads,
+        ];
         const mappedMembers = (memberRows || []).map((member) =>
-          mapMember(member, organizationMap)
+          withWebsiteDetails(mapMember(member, organizationMap), websiteMembers)
         );
 
         // Identify the CEO.
