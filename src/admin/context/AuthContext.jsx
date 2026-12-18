@@ -150,6 +150,9 @@ export function AuthProvider({ children }) {
   // This survives access-token refreshes but is cleared on sign-out/new login.
   const verifiedSessionsRef = useRef(new Set());
 
+  // Prevent older permission requests from overwriting newer results.
+  const permissionRequestRef = useRef(0);
+
   // ==========================================
   // CLEAR AUTHENTICATION STATE
   // ==========================================

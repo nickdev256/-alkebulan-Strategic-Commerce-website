@@ -34,6 +34,7 @@ const getSessionId = (token) => {
 
 // ==========================================
 // SHARED ADMIN AUTHENTICATION
+//
 // Verifies:
 // 1. Supabase access token
 // 2. Authenticated user
@@ -325,19 +326,21 @@ export const requirePermission = (permission) => {
         });
       }
 
-      // Owner has all administrator permissions.
-      if (req.admin.role === 'owner') {
-        return next();
-      }
-
+      // Validate permission before checking access.
       if (
         !permission ||
-        typeof permission !== 'string'
+        typeof permission !== 'string' ||
+        !permission.trim()
       ) {
         return res.status(400).json({
           success: false,
           message: 'A valid permission is required.',
         });
+      }
+
+      // Owner has all administrator permissions.
+      if (req.admin.role === 'owner') {
+        return next();
       }
 
       const {
@@ -365,6 +368,8 @@ export const requirePermission = (permission) => {
       if (!assignedPermission) {
         return res.status(403).json({
           success: false,
+          code: 'PERMISSION_DENIED',
+          permission,
           message:
             `You do not have permission to perform this action: ${permission}`,
         });

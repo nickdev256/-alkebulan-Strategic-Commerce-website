@@ -208,6 +208,37 @@ const isResumable = (campaign) =>
   (campaign.status === 'failed' || isStaleSending(campaign));
 
 // ==========================================
+// ==========================================
+// NEWSLETTER PUBLISHING PERMISSION
+// ==========================================
+
+// Owner automatically has every permission.
+// Other administrators must have newsletter.publish
+// in the admin_permissions table.
+
+const canPublishNewsletter = async (req) => {
+  if (req.admin?.role === 'owner') {
+    return true;
+  }
+
+  const userId = adminId(req);
+
+  if (!userId) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from('admin_permissions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('permission', 'newsletter.publish')
+    .maybeSingle();
+
+  if (error) throw error;
+
+  return Boolean(data);
+};
+
 // HTML RESPONSE
 // ==========================================
 
@@ -1780,4 +1811,15 @@ export const uploadNewsletterImage = async (req, res) => {
     console.error('Newsletter image upload error:', error);
     return sendError(res, 500, 'The image could not be uploaded. Please try again.');
   }
+};
+// ==========================================
+// BACKWARD-COMPATIBLE ROUTE EXPORTS
+// ==========================================
+
+export {
+  getNewsletterCampaigns as getNewsletters,
+  createNewsletterCampaign as createNewsletter,
+  updateNewsletterCampaign as updateNewsletter,
+  deleteNewsletterCampaign as deleteNewsletter,
+  publishNewsletterCampaign as publishNewsletter,
 };

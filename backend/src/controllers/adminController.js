@@ -25,6 +25,7 @@ const ALLOWED_ADMIN_PERMISSIONS = new Set([
 
   'newsletter.view',
   'newsletter.manage',
+  'newsletter.publish',
 
   // Strategic Partners CMS permissions
   'partners.view',
@@ -827,7 +828,9 @@ export const rejectAdministrator = async (req, res) => {
       'Reject administrator error'
     );
   }
-};// ==========================================
+};
+
+// ==========================================
 // SUPER ADMIN: LIST ADMINISTRATORS
 // GET /api/admin/users
 // ==========================================
@@ -994,11 +997,7 @@ export const updateAdministratorPermissions = async (req, res) => {
         )
       ),
     ];
-console.log('[PERMISSION CHECK]', {
-  partnersView: ALLOWED_ADMIN_PERMISSIONS.has('partners.view'),
-  partnersManage: ALLOWED_ADMIN_PERMISSIONS.has('partners.manage'),
-});
-    // Validate permissions against the supported allowlist.
+// Validate permissions against the supported allowlist.
    const invalidPermissions = permissions.filter(
   (permission) =>
     !permission ||

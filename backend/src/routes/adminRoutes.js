@@ -1,3 +1,4 @@
+
 import express from 'express';
 
 // ==========================================
@@ -29,6 +30,15 @@ import {
   updatePartner,
   deletePartner,
 } from '../controllers/partnerController.js';
+
+// Newsletter CMS
+import {
+  getNewsletters,
+  createNewsletter,
+  updateNewsletter,
+  deleteNewsletter,
+  publishNewsletter,
+} from '../controllers/newsletterController.js';
 
 // ==========================================
 // MIDDLEWARE IMPORTS
@@ -64,7 +74,7 @@ router.post(
 // 1. Authenticate through Supabase.
 // 2. Have an approved administrator profile.
 // 3. Complete email OTP verification.
-
+//
 // OTP routes must remain BEFORE requireAdmin.
 
 router.post(
@@ -115,9 +125,6 @@ router.get(
 // - Edit partner profiles.
 // - Publish and unpublish partners.
 // - Delete partner records.
-//
-// Super Admin access is automatically granted
-// by the existing requirePermission middleware.
 
 router.get(
   '/partners',
@@ -141,6 +148,55 @@ router.delete(
   '/partners/:id',
   requirePermission('partners.manage'),
   deletePartner
+);
+
+// ==========================================
+// NEWSLETTER CMS
+// ==========================================
+
+// View newsletters.
+router.get(
+  '/newsletters',
+  getNewsletters
+);
+
+// Create newsletters and drafts.
+router.post(
+  '/newsletters',
+  createNewsletter
+);
+
+// Edit newsletters and drafts.
+router.put(
+  '/newsletters/:id',
+  updateNewsletter
+);
+
+// ==========================================
+// NEWSLETTER PUBLISHING PERMISSION
+// ==========================================
+
+// Only:
+// 1. Super Admin (owner)
+// 2. Administrators with newsletter.publish
+//
+// can access this endpoint.
+
+router.post(
+  '/newsletters/:id/publish',
+  requirePermission('newsletter.publish'),
+  publishNewsletter
+);
+
+// ==========================================
+// DELETE NEWSLETTER
+// SUPER ADMIN ONLY
+// ==========================================
+
+router.delete(
+  '/newsletters/:id',
+  requireOwner,
+  deleteNewsletter
 );
 
 // ==========================================
@@ -207,14 +263,21 @@ console.log('POST /api/admin/auth/otp/request');
 console.log('POST /api/admin/auth/otp/verify');
 console.log('GET  /api/admin/auth/otp/status');
 
-console.log('ADMIN AND SUPER ADMIN ROUTES');
-console.log('GET  /api/admin/permissions/me');
+console.log('DASHBOARD PERMISSIONS');
+console.log('GET /api/admin/permissions/me');
 
 console.log('STRATEGIC PARTNERS CMS ROUTES');
 console.log('GET    /api/admin/partners');
 console.log('POST   /api/admin/partners');
 console.log('PUT    /api/admin/partners/:id');
 console.log('DELETE /api/admin/partners/:id');
+
+console.log('NEWSLETTER CMS');
+console.log('GET    /api/admin/newsletters');
+console.log('POST   /api/admin/newsletters');
+console.log('PUT    /api/admin/newsletters/:id');
+console.log('POST   /api/admin/newsletters/:id/publish');
+console.log('DELETE /api/admin/newsletters/:id');
 
 console.log('SUPER ADMIN ONLY ROUTES');
 console.log('GET   /api/admin/users');
